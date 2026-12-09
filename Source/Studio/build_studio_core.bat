@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
 where clang-cl.exe >nul 2>nul || (echo ERROR: clang-cl.exe not found.& exit /b 1)
