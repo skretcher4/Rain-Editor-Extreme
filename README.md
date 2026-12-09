@@ -2,7 +2,7 @@
 
 
 ## Note
-This project was made with a lot of AI help, but i tried my best to be as polished as possible, not unstable and not unoptimized.
+This project was made with a lot of AI help, but i tried my best to be as polished as possible, to not unstable and not unoptimized. (still not finished yet)
 
 Im new on Github so if you can give me tips or help to improve this readme is much apreciated
 
