@@ -1723,6 +1723,9 @@ internal static partial class Program
                 string world=FindCaseInsensitiveDirectory(sa,"world"),baseDir=FindCaseInsensitiveDirectory(world,acr);
                 string baseFile=string.IsNullOrWhiteSpace(baseDir)?string.Empty:FindCaseInsensitiveFile(baseDir,"world_"+acr+".txt");
                 if(File.Exists(baseFile)&&!ProjectFileBytesEqual(baseFile,legacyProjectWorld))return Path.GetFullPath(baseFile);
+                string watcherDir=FindCaseInsensitiveDirectory(Path.Combine(sa,"mods","watcher","world"),acr);
+                string watcherFile=string.IsNullOrWhiteSpace(watcherDir)?string.Empty:FindCaseInsensitiveFile(watcherDir,"world_"+acr+".txt");
+                if(File.Exists(watcherFile)&&!ProjectFileBytesEqual(watcherFile,legacyProjectWorld))return Path.GetFullPath(watcherFile);
             }
         }
         catch{}
@@ -1731,6 +1734,8 @@ internal static partial class Program
             string bundled=WorldBundledWorldRoot();if(!string.IsNullOrWhiteSpace(bundled))
             {
                 string down=Path.Combine(bundled,"Downpour"),f=FindCaseInsensitiveFile(down,"world_"+low+".txt");
+                if(File.Exists(f))return Path.GetFullPath(f);
+                f=FindCaseInsensitiveFile(Path.Combine(bundled,"Watcher"),"world_"+low+".txt");
                 if(File.Exists(f))return Path.GetFullPath(f);
                 f=FindCaseInsensitiveFile(bundled,"world_"+low+".txt");if(File.Exists(f))return Path.GetFullPath(f);
             }
@@ -3480,13 +3485,16 @@ internal static partial class Program
         {
             string root=WorldInstalledWorldRoot(),dir=FindCaseInsensitiveDirectory(root,acr),f=string.IsNullOrWhiteSpace(dir)?string.Empty:FindCaseInsensitiveFile(dir,"world_"+acr+".txt");
             if(File.Exists(f))return Path.GetFullPath(f);
+            string watcherRoot=Path.Combine(Path.GetDirectoryName(root)??string.Empty,"mods","watcher","world"),wdir=FindCaseInsensitiveDirectory(watcherRoot,acr),wf=string.IsNullOrWhiteSpace(wdir)?string.Empty:FindCaseInsensitiveFile(wdir,"world_"+acr+".txt");
+            if(File.Exists(wf))return Path.GetFullPath(wf);
         }
         catch{}
         try
         {
             string bundled=WorldBundledWorldRoot();if(!string.IsNullOrWhiteSpace(bundled))
             {
-                string f=FindCaseInsensitiveFile(bundled,"world_"+acr.ToLowerInvariant()+".txt");if(File.Exists(f))return Path.GetFullPath(f);
+                string f=FindCaseInsensitiveFile(Path.Combine(bundled,"Watcher"),"world_"+acr.ToLowerInvariant()+".txt");if(File.Exists(f))return Path.GetFullPath(f);
+                f=FindCaseInsensitiveFile(bundled,"world_"+acr.ToLowerInvariant()+".txt");if(File.Exists(f))return Path.GetFullPath(f);
             }
         }
         catch{}

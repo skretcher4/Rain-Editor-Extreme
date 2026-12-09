@@ -57,6 +57,10 @@
     <Content Include="Assets\WorldFiles\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\WorldFiles\Downpour\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\WorldFiles\Downpour\map_*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Watcher\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Watcher\map_*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Watcher\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Watcher\map_*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="RexPurgeEditorSourceAfterNonGitBuild" AfterTargets="Build" Condition="!Exists('$(MSBuildProjectDirectory)\..\..\.git') and '$(REXPreserveSourceAfterBuild)' != 'true'">
     <!-- REX 0.3.685: unpacked/update build copies are disposable. Any successful build path

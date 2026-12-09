@@ -662,6 +662,11 @@ internal static partial class Program
             string downpour=Path.Combine(root,"Downpour");
             if(Directory.Exists(downpour))root=downpour;
         }
+        else if(group==2&&!string.IsNullOrWhiteSpace(root))
+        {
+            string watcher=Path.Combine(root,"Watcher");
+            if(Directory.Exists(watcher))root=watcher;
+        }
         if(string.IsNullOrWhiteSpace(root)||!Directory.Exists(root))return result;
         try
         {
@@ -693,9 +698,17 @@ internal static partial class Program
         var result=new List<WorldQuickOpenEntry>();
         string root=WorldInstalledWorldRoot();
         if(string.IsNullOrWhiteSpace(root)||!Directory.Exists(root))return result;
+        var scanRoots=new List<string>{root};
+        if(group==2)
+        {
+            // Watcher regions ship under the DLC mod folder, not the merged World tree.
+            string watcherRoot=Path.Combine(Path.GetDirectoryName(root)??string.Empty,"mods","watcher","world");
+            if(Directory.Exists(watcherRoot))scanRoots.Add(watcherRoot);
+        }
         try
         {
-            foreach(string dir in Directory.EnumerateDirectories(root))
+            foreach(string scanRoot in scanRoots)
+            foreach(string dir in Directory.EnumerateDirectories(scanRoot))
             {
                 string acr=(Path.GetFileName(dir)??string.Empty).Trim().ToUpperInvariant();
                 if(acr.Length==0)continue;
