@@ -24,6 +24,9 @@ def main():
     if a.fresh: args.append('--force-clean')
     rve_step(1,total_steps,'Preparing renderer toolchain')
     run(args,capture=False)
+    # Self-test/packer fixtures require NumPy; install fast deps before any
+    # numpy-dependent step (fresh machines have no user-site numpy yet).
+    run([py,tools/'ensure_fast_deps.py'],capture=False)
     rve_step(2,total_steps,'Scanning Drizzle renderer')
     run([py,tools/'scan_renderer.py','--root',root],capture=False)
     rve_step(3,total_steps,'Installing capture instrumentation')

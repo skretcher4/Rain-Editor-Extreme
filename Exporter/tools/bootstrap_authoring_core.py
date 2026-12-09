@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse,re,os,shutil
 from common import *
 EXPECTED_DRIZZLE='84d9283a0e411e43b9780236559629d5962d1942'
+EXPECTED_AUTHORING_CORE='24bb60902a401f81e760513618bc5114e88dd815'
 AUTHORING_SOURCE_REPO='https://github.com/pkhead/' + ''.join(chr(c) for c in (114,97,105,110,101,100))
 OFFICIAL_DRIZZLE='https://github.com/pkhead/Drizzle'
 CPU_JOBS=max(2, min(32, os.cpu_count() or 4))
@@ -91,6 +92,15 @@ def main():
     if not drizzle.exists(): die('authoring-core clone nao contem src/Drizzle')
     # Recursive submodules are required; renderer authority is the exact pinned Drizzle tree.
     update_submodules_or_reclone()
+    # Pin the whole authoring-core checkout to the validated rained commit. Upstream
+    # rained moves its Drizzle gitlink over time, so a fresh clone lands on an
+    # unvalidated Drizzle tree and fails the EXPECTED_DRIZZLE check below.
+    if git(repo,'rev-parse','HEAD') != EXPECTED_AUTHORING_CORE:
+        print('Pinning authoring-core to validated commit '+EXPECTED_AUTHORING_CORE, flush=True)
+        run(['git','-C',str(repo),'fetch','origin'],check=False,capture=False)
+        cp=run(['git','-C',str(repo),'checkout','--detach',EXPECTED_AUTHORING_CORE],check=False,capture=False)
+        if cp.returncode!=0: die('nao consegui voltar authoring-core para o commit validado '+EXPECTED_AUTHORING_CORE)
+        update_submodules_or_reclone()
     drizzle=repo/'src'/'Drizzle'
     if not drizzle.exists(): die('authoring-core clone nao contem src/Drizzle')
     durl=git(drizzle,'remote','get-url','origin')
