@@ -1,0 +1,77 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Rain_Editor_Xtreme</AssemblyName>
+    <StartupObject>Rain_Editor_Xtreme.ImGuiFrontend.Program</StartupObject>
+    <!-- Roslyn 4.11 / .NET 8.0.423 can crash in AnalyzerDriver on this large editor source set.
+         Keep normal C# compilation, but avoid the analyzer path that is throwing AccessViolationException. -->
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <RunAnalyzersDuringLiveAnalysis>false</RunAnalyzersDuringLiveAnalysis>
+    <!-- Do not reuse a potentially poisoned VBCSCompiler server between Rain Editor Xtreme builds. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <!-- Reliability 2026-11-07: master development copy. Automatic post-build source purge
+         (RexPurgeEditorSourceAfterNonGitBuild) must never run on this checkout. -->
+    <REXPreserveSourceAfterBuild>true</REXPreserveSourceAfterBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Source\Rain_Editor_Xtreme.cs" Link="Legacy\Rain_Editor_Xtreme.cs" />
+    <Compile Include="..\Source\REXTiles.cs" Link="Legacy\REXTiles.cs" />
+    <Compile Include="..\Source\REXLight.cs" Link="Legacy\REXLight.cs" />
+    <Compile Include="..\Source\REXEffects.cs" Link="Legacy\REXEffects.cs" />
+    <Compile Include="..\Source\REXProps.cs" Link="Legacy\REXProps.cs" />
+    <Compile Include="..\Source\REXImageGuard.cs" Link="Legacy\REXImageGuard.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Veldrid" Version="4.9.0" />
+    <PackageReference Include="Veldrid.StartupUtilities" Version="4.9.0" />
+    <PackageReference Include="Veldrid.ImGui" Version="5.89.2-ga121087cad" />
+    <PackageReference Include="ImGui.NET" Version="1.89.2" />
+    <PackageReference Include="AssetsTools.NET" Version="3.0.5" />
+    <PackageReference Include="AssetsTools.NET.Texture" Version="3.0.2" />
+    <!-- AssetsTools.NET.Texture 3.0.2 invokes StbImageWriteSharp at runtime when exporting decoded Texture2D data to PNG, but that assembly is not present in its current NuGet dependency graph. Keep the exact version requested by the runtime exception so packed Rain World Futile atlases can decode. -->
+    <PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
+    <PackageReference Include="NAudio" Version="2.3.0" />
+    <PackageReference Include="NAudio.Vorbis.Latest" Version="1.6.0" />
+    <!-- Same Lua runtime/version used by Rained 2.5.1. -->
+    <PackageReference Include="NLua" Version="1.7.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="RuntimeShaders\LevelColor.VS.dxbc" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeShaders\LevelColor.PS.dxbc" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeShaders\DeepWater.VS.dxbc" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeShaders\DeepWater.PS.dxbc" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeShaders\DeathRain.RainWorld.Source.shader" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeShaders\BulletRain.RainWorld.Source.shader" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\runtime\classdata.tpk" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Assets\runtime\classdata.tpk')" />
+    <Content Include="Assets\runtime\UniNoise.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Assets\runtime\UniNoise.png')" />
+    <Content Include="Assets\CreatureHover\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\RainWorldTheme\*.otf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Rained\filebrowser-icons.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Assets\Rained\filebrowser-icons.png')" />
+    <Content Include="Assets\runtime\Illustrations\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Downpour\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WorldFiles\Downpour\map_*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RexPurgeEditorSourceAfterNonGitBuild" AfterTargets="Build" Condition="!Exists('$(MSBuildProjectDirectory)\..\..\.git') and '$(REXPreserveSourceAfterBuild)' != 'true'">
+    <!-- REX 0.3.685: unpacked/update build copies are disposable. Any successful build path
+         (BAT, Visual Studio, or dotnet build) removes the compiled Editor C# source afterwards.
+         Real Git checkouts keep source so development remains possible. -->
+    <ItemGroup>
+      <_RexCompiledEditorSource Include="$(MSBuildProjectDirectory)\**\*.cs" />
+      <_RexCompiledEditorSource Include="$(MSBuildProjectDirectory)\..\Source\**\*.cs" />
+    </ItemGroup>
+    <Delete Files="@(_RexCompiledEditorSource)" TreatErrorsAsWarnings="false" />
+    <ItemGroup>
+      <_RexSurvivingEditorSource Include="$(MSBuildProjectDirectory)\**\*.cs" />
+      <_RexSurvivingEditorSource Include="$(MSBuildProjectDirectory)\..\Source\**\*.cs" />
+    </ItemGroup>
+    <Error Condition="'@(_RexSurvivingEditorSource)' != ''" Text="REX post-build source purge failed: one or more Editor .cs files survived." />
+    <Message Importance="high" Text="[Rain Editor Xtreme] Post-build source purge PASS: non-Git Editor copy contains no .cs files." />
+  </Target>
+</Project>

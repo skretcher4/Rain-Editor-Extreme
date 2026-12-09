@@ -1,0 +1,15 @@
+RAIN EDITOR XTREME — STUDIO BUILD FLOW
+
+Open REXStudioCore.exe, then click the Editor button.
+- If real Editor C# source exists, Studio calls Editor\BuildEditorImGui.bat,
+  waits for a complete rebuild, checks its exit code, then launches the real Editor EXE.
+- After a successful build, the build BAT removes Editor\Source\*.cs and
+  Editor\ImGui\*.cs (including nested source) and the Studio development source.
+- If the build fails, the C# source remains untouched and the old Editor is not launched.
+- If no source is installed, Studio opens the compiled Editor directly.
+- No BAT is needed to open Studio or the Editor; the BAT under Editor is for BUILD only.
+
+Build log: %LOCALAPPDATA%\REX\Logs\editor_imgui_build.log
+Runtime log: %LOCALAPPDATA%\REX\Logs\editor_imgui_runtime.log
+
+Note: Exporter\source\authoring-core is used at runtime by Drizzle; do not delete it.

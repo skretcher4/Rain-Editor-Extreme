@@ -1,0 +1,16 @@
+﻿{
+  "schema": "Rain_Editor_Xtreme.RuntimeProof/1",
+  "created_utc": "2026-08-10T12:51:43Z",
+  "runtime_version": "v181",
+  "vwroom_version": 4,
+  "dll_sha256": "8d13515a4ddbae5449381cf214352d90f0bff52c785952fbfc1774be8c5bcce3",
+  "hlsl_sha256": "56adf28780406c6c7ab5543d51be831c1949435e61d8c0ab09d7fb30460c57f2",
+  "voxelmap_sha256": "996dc95f45adf484bde1eeabcea4940e5d6b120d38ae9aac909e5644b2444425",
+  "logical_planes": 42,
+  "legacy_planes": 12,
+  "exact_drizzle_planes": 30,
+  "exact_sample_expression": "Q(c.xy,12+c.z)",
+  "exact_alpha_hit_expression": "if(ex.a>.001)return E(ex);",
+  "exact_alpha_hit_occurs_with_empty_legacy_volume": true,
+  "verified": true
+}

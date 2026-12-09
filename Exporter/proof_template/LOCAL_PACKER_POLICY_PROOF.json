@@ -1,0 +1,18 @@
+﻿{
+  "schema": "Rain_Editor_Xtreme.PackerPolicyProof/2",
+  "created_utc": "2026-08-10T12:51:43Z",
+  "verified": true,
+  "packer_sha256": "68db9dd43d9ae687a417b9135637fade377ece1c43f440c886861d17fd1e8230",
+  "geometry_sha256": "10faec9345f940d8a0f0fde873164d2f493596c310f38ee2e3188698b69a553f",
+  "forbidden_tokens_found": [],
+  "requirements": {
+    "exact 30 capture loading": true,
+    "geometry validation": true,
+    "legacy volume zero": true,
+    "explicit no duplicate renderer": true,
+    "no rgb inference": true,
+    "30-depth write": true,
+    "geometry only inventory": true
+  },
+  "policy": "visual-volume authority = exact source Drizzle layer0..29; geometry matrix validated/inventoried only; legacy byte volume empty; no local prop/tile/material/effect/terrain renderer"
+}

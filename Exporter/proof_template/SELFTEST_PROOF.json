@@ -1,0 +1,216 @@
+{
+  "schema": "Rain_Editor_Xtreme.SelfTestProof/4",
+  "created_utc": "2026-08-30T09:41:30Z",
+  "pass": true,
+  "results": {
+    "runtime_verify": true,
+    "authoring_core_source_validation": {
+      "camera_crop": {
+        "source_width_tiles": 72,
+        "source_height_tiles": 43,
+        "crop": [
+          12,
+          3,
+          12,
+          5
+        ],
+        "room_width_tiles": 48,
+        "room_height_tiles": 35,
+        "cameras": [
+          {
+            "runtime_x": -220,
+            "runtime_y": -70,
+            "editor_x": 20,
+            "editor_y": 30,
+            "serialized_editor_x": 20.0,
+            "serialized_editor_y": 30.0
+          }
+        ],
+        "camera_candidates": [
+          [
+            {
+              "runtime_x": -220,
+              "runtime_y": -70,
+              "editor_x": 20,
+              "editor_y": 30,
+              "serialized_editor_x": 20.0,
+              "serialized_editor_y": 30.0
+            }
+          ]
+        ],
+        "camera_source": "official-vanilla-line7"
+      },
+      "geometry": {
+        "source_size_tiles": [
+          72,
+          43
+        ],
+        "cropped_size_tiles": [
+          48,
+          35
+        ],
+        "terrain_counts": {
+          "0": 5036,
+          "1": 1,
+          "2": 1,
+          "7": 1,
+          "9": 1
+        },
+        "terrain_names": {
+          "0": "air",
+          "1": "solid",
+          "2": "slope_bottom_left",
+          "7": "shortcut",
+          "9": "glass_invisible_wall"
+        },
+        "feature_counts": {
+          "1": 1,
+          "4": 1
+        },
+        "known_feature_names": {
+          "1": "horizontal_beam",
+          "4": "shortcut_entrance"
+        },
+        "unknown_feature_ids_seen": [],
+        "per_editor_layer": [
+          {
+            "layer": 1,
+            "terrain_counts": {
+              "0": 1678,
+              "1": 1,
+              "2": 1
+            },
+            "feature_counts": {
+              "1": 1
+            }
+          },
+          {
+            "layer": 2,
+            "terrain_counts": {
+              "0": 1679,
+              "9": 1
+            },
+            "feature_counts": {}
+          },
+          {
+            "layer": 3,
+            "terrain_counts": {
+              "0": 1679,
+              "7": 1
+            },
+            "feature_counts": {
+              "4": 1
+            }
+          }
+        ],
+        "policy": "VALIDATED_AUTHORING_CORE_GEOMETRY; used only for structural occupancy (solid/slope/floor); exact Drizzle layer0..29 remain sole visual appearance authority"
+      }
+    },
+    "official_slope_orientation": {
+      "2": "bottom-left",
+      "3": "bottom-right",
+      "4": "top-left",
+      "5": "top-right"
+    },
+    "full_room_camera_independent_coverage": {
+      "source_canvas": [
+        2480,
+        860
+      ],
+      "raw_window_rects": [
+        [
+          -300,
+          -180,
+          1700,
+          1020
+        ],
+        [
+          720,
+          -200,
+          2720,
+          1000
+        ]
+      ],
+      "missing_pixels": 0,
+      "final_camera_viewport_stitch": false
+    },
+    "lossless_alpha_capture": {
+      "mode": "bmp32-lossless-to-rgba-png",
+      "png_info": [
+        2,
+        2,
+        8,
+        6,
+        0
+      ]
+    },
+    "capture_instrumenter": {
+      "handler": "deterministic-exportfile-loop",
+      "first_statement_finished_entry": true,
+      "runtime_bridge": "File.Create -> source SaveAsPng(Stream)",
+      "pixel_transform": false
+    },
+    "stage_order_analyzer": {
+      "explicit_edges": 11,
+      "required_predecessors": 11,
+      "post_finished_writers": []
+    },
+    "stage_order_negative_mutation_rejected": true,
+    "nearest_z_structural_appearance_fallback": {
+      "center_band_values": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "fills": 9
+    },
+    "nearest_z_exact_structural_texture_fill": {
+      "rgba_z5": [
+        36,
+        0,
+        0,
+        255
+      ],
+      "fills": 9
+    },
+    "drizzle_projected_transparency_cutout": {
+      "cut_pixels": 399,
+      "cut_voxels": 3990,
+      "nearest_z_fill": 0
+    },
+    "prop_visual_directional_continuity": {
+      "fills": 6,
+      "radius_xy": 1,
+      "z_gap": 1
+    },
+    "vwroom4_contract": {
+      "version": 4,
+      "w": 130,
+      "h": 129,
+      "d": 30,
+      "chunk_size": 128,
+      "chunks": 4,
+      "exact_plane_payloads": 120,
+      "legacy_occupancy_nonzero": 0,
+      "deterministic": true,
+      "sha256": "f9cd45517d0995ce66b9f24f243e1de9e124ff3d1c5639a4d0d497b705dbf9e1",
+      "authority": "30 exact RGBA depth slices; zero local legacy occupancy"
+    },
+    "rendercolors_depth_encoder": {
+      "red_palette_z0": [
+        1,
+        0,
+        0,
+        255
+      ],
+      "white_empty_alpha": 0
+    }
+  }
+}

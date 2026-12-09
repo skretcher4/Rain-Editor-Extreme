@@ -1,0 +1,170 @@
+CONDITIONAL LINKS
+END CONDITIONAL LINKS
+ROOMS
+GATE_SI_LF : DISCONNECTED, LF_C05, DISCONNECTED : GATE
+GATE_LF_SB : LF_C03, DISCONNECTED, LF_S04 : GATE
+GATE_LF_SU : LF_A14, DISCONNECTED : GATE
+LF_S04 : GATE_LF_SB : SHELTER
+LF_C05 : GATE_SI_LF, LF_A07
+LF_A07 : LF_C05, LF_F02
+LF_F02 : LF_A07, LF_A04, LF_A06
+LF_A04 : LF_E04, LF_F02, DISCONNECTED
+LF_S02 : LF_A06 : SHELTER
+LF_A06 : LF_F02, LF_D03, LF_S02
+LF_E04 : LF_A03, LF_A04
+LF_A03 : LF_H01, LF_E04, LF_M01
+LF_H01 : LF_A03, LF_A05, LF_A15, LF_M01 : PERF_HEAVY
+LF_A15 : LF_H01, LF_S06
+LF_S06 : LF_A15 : SHELTER
+LF_A05 : LF_J01, LF_H01, LF_D08
+LF_J01 : LF_A05, LF_C03 : PERF_HEAVY
+LF_C03 : GATE_LF_SB, LF_J01, LF_M05
+LF_D03 : LF_A06, LF_E02
+LF_E02 : LF_E03, LF_D03 : PERF_HEAVY
+LF_E03 : LF_A10, LF_E02 : SCAVOUTPOST
+LF_A10 : LF_E03, LF_D02 : SWARMROOM
+LF_D02 : LF_A10, LF_D06, LF_E01
+LF_D06 : LF_S01, LF_D02, LF_A01, LF_D09 : SWARMROOM
+LF_S01 : LF_D06 : SHELTER
+LF_E01 : LF_D02, LF_D01
+LF_D01 : LF_E01, LF_B02 : SWARMROOM
+LF_B02 : LF_D01, LF_S07, LF_A17, LF_C01
+LF_S07 : LF_B02 : SHELTER
+LF_A17 : LF_B02
+LF_C01 : LF_B03, LF_B02
+LF_B03 : LF_C02, LF_C01, LF_B05
+LF_B05 : LF_B03, LF_D04
+LF_D04 : LF_A14, LF_B05, LF_A11
+LF_A14 : GATE_LF_SU, LF_D04, LF_S05
+LF_S05 : LF_A14 : SHELTER
+LF_A11 : LF_A13, LF_D04, LF_A12
+LF_A13 : LF_C02, LF_A12, LF_A11
+LF_A12 : LF_B01, LF_A13, LF_A11
+LF_B01 : LF_D07, LF_A12
+LF_D07 : LF_D09, LF_B01 : PERF_HEAVY
+LF_C02 : LF_A02, LF_B03, LF_A13 : SWARMROOM
+LF_A02 : LF_C02, LF_H02
+LF_H02 : LF_A01, LF_A02 : PERF_HEAVY
+LF_A01 : LF_E05, LF_H02, LF_D06
+LF_E05 : LF_A01, LF_B04 : PERF_HEAVY
+LF_B04 : LF_D08, LF_S03, LF_E05
+LF_D08 : LF_A05, LF_M03, LF_B04
+LF_S03 : LF_B04 : SHELTER
+LF_D09 : LF_D06, LF_D07
+LF_M01 : LF_H01, LF_A03, LF_M02
+LF_M02 : LF_M03, LF_M01
+LF_M03 : LF_M04, LF_M02, LF_D08
+LF_M04 : LF_M05, LF_M03
+LF_M05 : LF_M04, LF_C03
+END ROOMS
+CREATURES
+LF_A05 : 3-Small Centipede-2
+LF_B04 : 4-Small Centipede, 5-Small Centipede-2
+LF_A03 : 3-Small Centipede-2
+LINEAGE : LF_A03 : 3 : Small Centipede-0.5, Centipede-{0.4}-0.5, Centipede-{0.6}-0.5, Centipede-{0.8}-0.5, NONE-0
+LINEAGE : LF_A05 : 4 : Small Centipede-0.5, Centipede-{0.3}-0.5, Centipede-{0.5}-0.5, Centipede-{0.7}-0.5, NONE-0
+(White)OFFSCREEN : 0-Deer-6, 0-Vulture-3, 0-Scavenger-8
+(White)LINEAGE : LF_E02 : 3 : Blue-0.3, White-0.3, Red-0
+(Yellow)LF_C02 : 6-Green, 3-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(White,Yellow)LINEAGE : LF_E01 : 4 : Blue-0.3, White-0.3, Red-0
+(White,Yellow)LINEAGE : LF_E03 : 2 : Blue-0.5, White-0.2, Red-0
+(Yellow)OFFSCREEN : 0-Deer-6, 0-Vulture-2, 0-Scavenger-7
+(Yellow)LF_E01 : 5-Caramel, 2-Salamander-{PreCycle}, 3-TentaclePlant-{PreCycle}
+(Yellow)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 6-Yellow-2, 9-Yellow
+(Yellow)LF_D01 : 3-CicadaA, 4-CicadaA, 5-Caramel, 6-Salamander-{PreCycle}
+(Yellow)LF_D03 : 2-CicadaB, 3-CicadaA-2, 6-EggBug, 6-Salamander-{PreCycle}
+(Red)OFFSCREEN : 0-Deer-6, 0-Vulture-2, 0-KingVulture, 0-Scavenger-14
+(Red)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 8-SpitterSpider-2, 9-SpitterSpider, 9-BigSpider-2
+(Red)LF_C02 : 6-Caramel, 3-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(Red)LF_E04 : 3-Centipede
+(Red)LF_C03 : 3-Small Centipede-2, 3-Small Centipede-2, 4-Centipede-2
+(Red)LF_D06 : 5-Centipede, 5-Small Centipede-2, 4-Small Centipede-2
+(Red)LF_F02 : 3-BigNeedleWorm, 3-SmallNeedleWorm-3, 5-Centipede, 3-CicadaB-2-{PreCycle}, 3-CicadaA-4-{PreCycle}
+(Red)LF_D03 : 5-CicadaA, 6-Centipede, 6-Salamander-{PreCycle}
+(Red)LINEAGE : LF_D03 : 2 : Blue-0.5, Cyan-0
+(Red)LINEAGE : LF_D03 : 3 : Blue-0.5, Cyan-0
+(Red)LINEAGE : LF_B03 : 3 : Centipede-0.3, Centipede-0.3, Centipede-{0.75}-0.2, RedCentipede-0
+(Red)LINEAGE : LF_C02 : 6 : Pink-0.5, Cyan-0
+(Red)LINEAGE : LF_F02 : 4 : Centipede-{0.65}-0.5, Centipede-{0.75}-0.5, Centipede-{0.9}-1.0, RedCentipede-0
+(Red)LINEAGE : LF_E02 : 3 : Pink-0.5, Cyan-0.3, Red-0
+(Red)LINEAGE : LF_E04 : 5 : Pink-0.3, Pink-0.3, Red-0
+(X-White,Yellow,Red,Gourmand,Rivulet,Artificer,Spear,Saint,Inv)OFFSCREEN : 0-Deer-6, 0-Vulture-3, 0-Scavenger-8
+(X-Saint)LF_D04 : 3-CicadaA-3
+(X-Rivulet,White,Gourmand,Red,Saint,Inv)LF_C01 : 2-Green, 3-TentaclePlant-{PreCycle}
+(X-Rivulet,Red,Artificer,Spear,Saint,Inv)LF_C03 : 3-Small Centipede-2, 4-Small Centipede-2
+(X-Yellow,Rivulet,Saint,Inv)LF_E02 : 2-Green
+(X-Rivulet,Saint,Inv)LF_A13 : 3-Mimic-{10}, 4-Mimic-{8}, 5-Eggbug
+(X-Red,Artificer,Spear,Inv)LF_D06 : 5-Small Centipede-2, 4-Small Centipede-2
+(X-Saint)LF_D02 : 3-BigNeedleWorm, 3-SmallNeedleWorm-2
+(X-Red,Artificer,Spear,Saint,Inv)LF_F02 : 3-BigNeedleWorm, 3-SmallNeedleWorm-3, 3-CicadaB-2-{PreCycle}, 3-CicadaA-4-{PreCycle}
+(X-Yellow,Rivulet,Saint,Gourmand,Inv)LF_E01 : 3-Green, 2-Salamander-{PreCycle}, 3-TentaclePlant-{PreCycle}
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 8-Yellow-2, 9-Yellow-2
+(X-Gourmand,Yellow,Red,Artificer,Spear,Rivulet,Saint,Inv)LF_D01 : 2-Blue, 6-Salamander-{PreCycle}
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)LF_C02 : 6-Green, 6-Blue, 3-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)LF_D03 : 2-CicadaB, 3-CicadaA-2, 6-Salamander-{PreCycle}
+(X-Saint)LINEAGE : LF_C03 : 4 : Small Centipede-0.5, Centipede-{0.4}-0.5, Centipede-{0.6}-0.5, Centipede-{0.8}-0.5, NONE-0
+(Gourmand)OFFSCREEN : 0-Deer-5, 0-Vulture-1, 0-KingVulture-2, 0-Scavenger-8
+(Rivulet)OFFSCREEN : 0-Deer-4, 0-Vulture-3, 0-Scavenger-9
+(Artificer)OFFSCREEN : 0-Deer-5, 0-Vulture-2, 0-KingVulture, 0-Scavenger-19
+(Spear)OFFSCREEN : 0-Deer-4, 0-Vulture-1, 0-KingVulture-2, 0-Scavenger-17
+(Saint)OFFSCREEN : 0-Deer-4, 0-Vulture-4, 0-Scavenger-12
+(Inv)OFFSCREEN : 0-Deer-6, 0-MirosVulture-3, 0-Scavenger-24
+(Saint)LF_D04 : 3-Centiwing-2
+(White,Gourmand,Red,Saint,Inv)LF_C01 : 2-Caramel, 3-TentaclePlant-{PreCycle}
+(Rivulet)LF_C03 : 3-Yeek-2, 4-Yeek-3
+(Artificer,Spear)LF_C03 : 3-Small Centipede-2, 3-Small Centipede-2, 4-Centipede-2
+(Saint)LF_C03 : 3-Yeek-2-{Winter}, 4-Yeek-3-{Winter}
+(Inv)LF_C03 : 3-RedCentipede-2
+(Yellow,Rivulet,Inv)LF_E02 : 2-Caramel
+(Saint)LF_E02 : 2-Caramel, 3-Yeek-6-{Winter}, 5-Caramel
+(Rivulet,Inv)LF_A13 : 5-Eggbug, 3-BigSpider, 4-BigSpider
+(Saint)LF_A13 : 3-BigSpider-{Winter}, 4-BigSpider-{Winter}
+(Artificer,Spear)LF_D06 : 5-Centipede, 5-Small Centipede-2, 4-Small Centipede-2
+(Inv)LF_D06 : 5-RedCentipede
+(Saint)LF_D02 : 3-Centiwing
+(Artificer,Spear)LF_F02 : 3-Centiwing, 3-Centiwing, 5-CicadaA-3, 3-CicadaB-2-{PreCycle}, 3-CicadaA-4-{PreCycle}
+(Saint)LF_F02 : 3-Centiwing-2, 3-CicadaB-2-{PreCycle}, 3-CicadaA-4-{PreCycle}
+(Inv)LF_F02 : 5-RedCentipede, 3-CicadaB-2-{PreCycle}, 3-CicadaA-4-{PreCycle}
+(Rivulet,Saint)LF_E01 : 5-Caramel, 2-Salamander-{PreCycle}, 3-TentaclePlant-{PreCycle}
+(Gourmand,Inv)LF_E01 : 4-Red, 2-Salamander-{PreCycle}, 3-TentaclePlant-{PreCycle}
+(Rivulet)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 6-Yellow-2, 8-SpitterSpider-2, 9-BigSpider-4
+(Artificer,Spear)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 8-SpitterSpider-2, 9-SpitterSpider, 9-BigSpider-2
+(Saint)LF_D08 : 8-SpitterSpider-2-{Winter}, 9-BigSpider-4-{Winter}
+(Inv)LF_D08 : 7-Mimic-{13}, 3-Mimic-{10}, 5-Mimic-{15}, 8-SpitterSpider-2, 9-SpitterSpider, 9-SpitterSpider-2
+(Gourmand)LF_D01 : 5-Caramel, 6-Salamander-{PreCycle}
+(Rivulet)LF_D01 : 3-CicadaA, 4-CicadaA, 5-Caramel, 3-Centiwing, 6-Salamander-{PreCycle}
+(Saint)LF_D01 : 5-Caramel, 3-Centiwing, 6-Salamander-{PreCycle}
+(Inv)LF_D01 : 3-CicadaA, 4-CicadaA, 5-Red, 6-Salamander-{PreCycle}
+(Red,Artificer,Spear)LF_D01 : 6-Salamander-{PreCycle}
+(Rivulet)LF_C02 : 6-Caramel, 4-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(Artificer,Spear)LF_C02 : 6-Caramel, 3-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(Saint)LF_C02 : 6-Caramel, 4-Yeek-5-{Winter}, 5-Centiwing, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(Inv)LF_C02 : 6-Red, 3-CicadaA-2, 5-CicadaB-3-{PreCycle}, 6-CicadaA-3-{PreCycle}
+(Rivulet)LF_D03 : 2-CicadaB, 3-CicadaA-2, 2-Centiwing, 5-Centiwing, 6-Caramel, 6-Salamander-{PreCycle}
+(Artificer,Spear)LF_D03 : 5-CicadaA, 6-Centipede, 6-Salamander-{PreCycle}
+(Saint)LF_D03 : 2-Centiwing, 5-Centiwing, 6-Caramel, 6-Salamander-{PreCycle}
+(Inv)LF_D03 : 5-CicadaA, 6-RedCentipede, 6-Salamander-{PreCycle}
+(Rivulet,Saint)LF_E04 : 5-Caramel
+(Artificer,Spear)LF_E04 : 3-Centipede
+(Inv)LF_E04 : 3-RedCentipede
+(Saint)LF_B03 : 3-Centipede-4
+(Artificer,Spear)LINEAGE : LF_E02 : 3 : Pink-0.5, Cyan-0.3, Red-0
+(Inv)LINEAGE : LF_E02 : 3 : Red-0
+(Rivulet)LINEAGE : LF_E01 : 4 : Blue-0.3, White-0.3, Red-0
+(Saint)LINEAGE : LF_E01 : 4 : White-0.3, White-0.3, Red-0
+(Gourmand,Rivulet)LINEAGE : LF_E03 : 2 : Blue-0.5, White-0.2, Red-0
+(Saint)LINEAGE : LF_E03 : 2 : White-0.5, White-0.2, Red-0
+(Artificer,Spear)LINEAGE : LF_D03 : 2 : Blue-0.5, Cyan-0
+(Artificer,Spear)LINEAGE : LF_D03 : 3 : Blue-0.5, Cyan-0
+(Artificer,Spear)LINEAGE : LF_B03 : 3 : Centipede-0.3, Centipede-0.3, Centipede-{0.75}-0.2, RedCentipede-0
+(Artificer,Spear)LINEAGE : LF_C02 : 6 : Pink-0.5, Cyan-0
+(Artificer,Spear)LINEAGE : LF_E04 : 5 : Pink-0.3, Pink-0.3, Red-0
+(Inv)LINEAGE : LF_D03 : 2 : Red-0
+(Inv)LINEAGE : LF_D03 : 3 : Red-0
+(Inv)LINEAGE : LF_B03 : 3 : RedCentipede-0
+(Inv)LINEAGE : LF_C02 : 6 : Red-0
+(Inv)LINEAGE : LF_F02 : 4 : RedCentipede-0
+(Inv)LINEAGE : LF_E04 : 5 : Red-0
+END CREATURES
+BAT MIGRATION BLOCKAGES
+END BAT MIGRATION BLOCKAGES

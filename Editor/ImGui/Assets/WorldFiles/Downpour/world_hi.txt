@@ -1,0 +1,220 @@
+CONDITIONAL LINKS
+END CONDITIONAL LINKS
+ROOMS
+GATE_HI_CC : DISCONNECTED, HI_C11 : GATE
+GATE_HI_GW : DISCONNECTED, HI_A19, DISCONNECTED : GATE
+GATE_SU_HI : DISCONNECTED, HI_B04 : GATE
+GATE_HI_SH : HI_C13, DISCONNECTED, DISCONNECTED : GATE
+HI_C13 : HI_D01, GATE_HI_SH, HI_S06
+HI_S06 : HI_C13 : SHELTER
+HI_B04 : HI_B12, HI_A07, GATE_SU_HI, HI_S03
+HI_S03 : HI_B04 : SHELTER
+HI_B12 : HI_B13, HI_B04
+HI_B13 : HI_A15, HI_B12 : SWARMROOM
+HI_A15 : HI_B13, HI_A20, HI_A14
+HI_A20 : HI_S01, HI_A15
+HI_S01 : HI_A20 : SHELTER
+HI_A14 : HI_A15, HI_C02, HI_A07
+HI_A07 : HI_A14, HI_B04, HI_C02
+HI_C02 : HI_A14, HI_B08, HI_A07, HI_A23, DISCONNECTED
+HI_B02 : HI_C01, HI_A22 : SWARMROOM
+HI_A22 : HI_B02, HI_C14
+HI_C14 : HI_A22, HI_C15, HI_B05
+HI_C01 : HI_B02, HI_B03, HI_B08
+HI_B03 : HI_C01, HI_C04
+HI_B08 : HI_C01, HI_C04, HI_C02
+HI_C04 : HI_B03, HI_B08, HI_B06, HI_A21, HI_A25
+HI_A25 : HI_C04, HI_A16
+HI_A21 : HI_C04, HI_S02
+HI_S02 : HI_A21 : SHELTER
+HI_B06 : HI_A10, HI_C04, HI_A11
+HI_A10 : HI_C11, HI_S05, HI_B06
+HI_S05 : HI_A10 : SHELTER
+HI_C11 : GATE_HI_CC, HI_B09, HI_A10
+HI_B09 : HI_C11, HI_B07 : SWARMROOM
+HI_B07 : HI_B09, HI_B14
+HI_B14 : HI_B07, HI_C03, HI_D01
+HI_D01 : HI_C13, HI_B14
+HI_C03 : HI_B14, HI_A11, HI_B15
+HI_A11 : HI_B06, HI_C03
+HI_B15 : HI_C03, HI_A04
+HI_A04 : HI_A26, HI_B15
+HI_A26 : HI_B05, HI_A04
+HI_B05 : HI_C14, HI_A26, HI_A16
+HI_A16 : HI_A25, HI_B05, HI_A17, HI_A27
+HI_A17 : HI_A18, HI_A23, HI_A16
+HI_A27 : HI_A16
+HI_A23 : HI_C02, HI_A17
+HI_A18 : HI_C05, HI_A17
+HI_C05 : HI_A06, HI_A18
+HI_A06 : HI_A24, HI_C05 : SWARMROOM
+HI_A24 : HI_A06, HI_A19, HI_S04
+HI_S04 : HI_A24 : SHELTER
+HI_A19 : HI_A24, GATE_HI_GW
+GATE_HI_VS : HI_A28 : GATE
+HI_C15 : HI_C14, DISCONNECTED, HI_A28
+HI_A28 : HI_C15, DISCONNECTED, GATE_HI_VS
+END ROOMS
+CREATURES
+(White,Yellow)HI_A04 : 2-Mimic-{18}
+(White,Yellow)HI_B05 : 3-White
+(White)LINEAGE : HI_B06 : 3 : Green-0.2, Blue-0.5, White-0.2, Red-0
+(Yellow)LINEAGE : HI_B06 : 3 : Caramel-0.2, Blue-0.5, White-0.2, Red-0
+(Yellow)OFFSCREEN : 0-Vulture, 0-Scavenger-5
+(Yellow)HI_B09 : 3-Green, 2-Eggbug
+(Yellow)HI_B15 : 2-Small Centipede-3, 3-Centipede-{0.3}
+(Yellow)HI_B07 : 3-Pink, 2-EggBug, 3-TentaclePlant-{PreCycle}
+(Yellow)HI_C05 : 3-EggBug, 4-Pink
+(Red)OFFSCREEN : 0-Vulture-2, 0-KingVulture, 0-Scavenger-7
+(Red)LINEAGE : OFFSCREEN : 0 : Vulture-0.65, KingVulture-0
+(Red)LINEAGE : OFFSCREEN : 0 : Vulture-0.7, KingVulture-0
+(Red)HI_B09 : 3-Dropwig, 2-White
+(Red)HI_B05 : 3-Dropwig
+(Red)HI_C11 : 3-Cyan
+(Red)HI_A16 : 4-Blue
+(Red)HI_A17 : 3-Green, 3-Cyan-{PreCycle}
+(Red)HI_B12 : 2-Blue, 3-EggBug
+(Red)HI_B07 : 3-Pink-2, 2-EggBug, 3-TentaclePlant-{PreCycle}
+(Red)HI_A25 : 2-Dropbug
+(Red)HI_B15 : 2-Small Centipede-2, 3-Centipede-{0.55}, 2-Centipede-{0.72}, 3-Centipede-{0.68}
+(Red)HI_C04 : 5-Cyan, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(Red)HI_B06 : 3-Cyan, 4-Red
+(Red)LINEAGE : HI_B03 : 3 : Blue-1, White-1, Cyan-0
+(Red)LINEAGE : HI_C11 : 4 : Blue-0.4, Dropwig-1, Cyan-0
+(Red)LINEAGE : HI_C01 : 3 : NONE-0.07, Blue-0.4, NONE-0.1, Cyan-0
+(Red)LINEAGE : HI_C02 : 6 : Dropwig-0.2, BigSpider-0.5, SpitterSpider-0
+(Red)LINEAGE : HI_C01 : 4 : Cyan-0.3, Strawberry-0.1, Red-0
+(Red)LINEAGE : HI_A04 : 2 : Mimic-{18}-0.7, TentaclePlant-0
+(Red)LINEAGE : HI_C03 : 3 : White-0.2, Cyan-0
+(Red)LINEAGE : HI_C04 : 5 : Blue-0.5, NONE-0.2, Strawberry-0.2, NONE-0.2, White-0.5, NONE-0.5, Cyan-0
+(X-Yellow,Red,Gourmand,Rivulet,Artificer,Spear,Saint,Inv)OFFSCREEN : 0-Vulture-3, 0-Scavenger-6
+(X-Rivulet,Red,Artificer,Spear,Saint,Inv)HI_B12 : 2-Blue
+(X-Rivulet,Inv,Saint)HI_A18 : 2-Green, 2-TentaclePlant-{PreCycle}
+(X-Yellow,Rivulet,Artificer,Spear,Saint,Inv)HI_A06 : 2-Caramel
+(X-Saint)HI_A19 : 4-Garbage Worm-2
+(X-Saint)LINEAGE : HI_B06 : 4 : NONE-0.05, Mimic-{16}-1.0, Mimic-{14}-1.0, NONE-0
+(X-Yellow,Red,Artificer,Spear,Saint,Inv)LINEAGE : HI_C01 : 5 : Pink-0.2, Blue-0.5, White-0.1, Strawberry-0.5, Red-0
+(X-Red,Artificer,Spear,Saint,Inv)LINEAGE : HI_C01 : 4 : Blue-0.1, Cyan-0.2, Red-0
+(X-Red,Artificer,Spear,Saint,Inv)LINEAGE : HI_B03 : 3 : NONE-0.05, Blue-0.2, Red-0
+(X-Rivulet,Inv,Saint)LINEAGE : HI_B13 : 2 : Pink-0.2, NONE-0.5, Blue-0.2, Cyan-0.3, Red-0
+(X-Yellow,Rivulet,Saint,Red,Artificer,Spear,Inv)LINEAGE : HI_C02 : 5 : Pink-0.2, Blue-0.5, Cyan-0.1, Strawberry-0.6, Red-0
+(X-Rivulet,Red,Artificer,Spear,Saint,Inv)LINEAGE : HI_C02 : 6 : Green-0.2, Blue-0.5, Strawberry-0
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)HI_B09 : 3-Green, 2-White
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)HI_B15 : 2-Small Centipede-3, 3-Centipede-{0.5}
+(X-Rivulet,Red,Artificer,Spear,Saint,Inv)HI_C04 : 5-Blue, 6-Snail, 7-Snail-2, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(X-Yellow,Rivulet,Red,Artificer,Spear,Saint,Inv)HI_B07 : 3-Pink, 2-Pink, 3-TentaclePlant-{PreCycle}
+(X-Yellow,Rivulet,Saint,Inv,Red,Artificer,Spear)HI_C05 : 3-Pink, 4-Pink
+(X-Red,Artificer,Spear,Rivulet,Saint,Inv)HI_C11 : 3-Blue
+(X-Gourmand,Red,Artificer,Spear,Saint,Inv)HI_C03 : 3-White, 3-Eel-{PreCycle}
+(X-Saint)HI_D01 : 2-Cyan-2-{PreCycle}
+(X-Red,Artificer,Spear,Saint,Inv)HI_A17 : 3-Cyan-{PreCycle}
+(X-Rivulet,Red,Artificer,Spear,Saint,Inv)HI_A16 : 4-Green
+(Gourmand)OFFSCREEN : 0-Vulture-2, 0-KingVulture-2, 0-Scavenger-7
+(Rivulet)OFFSCREEN : 0-Vulture-1, 0-Scavenger-5
+(Artificer)OFFSCREEN : 0-Vulture-3, 0-KingVulture-1, 0-Scavenger-14
+(Spear)OFFSCREEN : 0-Vulture-1, 0-KingVulture-2, 0-Scavenger-12
+(Saint)OFFSCREEN : 0-MirosVulture-3-{Night}, 0-Scavenger-14, 0-Vulture-4
+(Inv)OFFSCREEN : 0-MirosVulture-3, 0-Scavenger-16
+(Artificer,Spear)HI_B12 : 2-Blue, 3-EggBug
+(Saint)HI_B12 : 3-Centiwing-2
+(Inv)HI_B12 : 2-Train, 3-SpitterSpider
+(Rivulet)HI_A18 : 2-Caramel, 2-TentaclePlant-{PreCycle}
+(Inv)HI_A18 : 2-Train, 2-TentaclePlant-{PreCycle}
+(Yellow,Rivulet,Artificer,Spear)HI_A06 : 2-Green
+(Saint)HI_A06 : 2-Strawberry
+(Inv)HI_A06 : 2-Train
+(Gourmand)LINEAGE : HI_B06 : 3 : Green-0.2, Blue-0.5, White-0.2, Red-0
+(Rivulet)LINEAGE : HI_B06 : 3 : Caramel-0.2, Blue-0.5, White-0.2, Red-0
+(Yellow,Red,Artificer,Spear)LINEAGE : HI_C01 : 5 : Pink-0.2, Blue-0.5, White-0.3, Red-0
+(Artificer,Spear)LINEAGE : HI_C01 : 4 : Cyan-0.3, Strawberry-0.1, Red-0
+(Inv)LINEAGE : HI_C01 : 4 : Train-0
+(Artificer,Spear)LINEAGE : HI_C01 : 3 : NONE-0.07, Blue-0.4, NONE-0.1, Cyan-0
+(Inv)LINEAGE : HI_C01 : 3 : Train-0
+(Artificer,Spear)LINEAGE : HI_B03 : 3 : Blue-1, White-1, Cyan-0
+(Inv)LINEAGE : HI_B03 : 3 : Train-0
+(Rivulet)LINEAGE : HI_B13 : 2 : Pink-0.2, NONE-0.5, Blue-0.2, Cyan-0.3, Strawberry-0.5, Red-0
+(Yellow,Rivulet)LINEAGE : HI_C02 : 5 : Pink-0.2, Blue-0.5, Cyan-0.3, Strawberry-0.2, Red-0
+(Red,Artificer,Spear)LINEAGE : HI_C02 : 5 : Pink-0.2, Blue-0.5, Cyan-0.3, Red-0
+(Inv)LINEAGE : HI_C02 : 5 : Train-0
+(Rivulet)LINEAGE : HI_C02 : 6 : Green-0.2, Blue-0.5, Strawberry-0.1, Red-0
+(Artificer,Spear)LINEAGE : HI_C02 : 6 : Dropwig-0.2, BigSpider-0.5, SpitterSpider-0
+(Inv)LINEAGE : HI_C02 : 6 : SpitterSpider-0
+(Yellow,Rivulet)LINEAGE : HI_C04 : 8 : NONE-0.1, Eel-0
+(Artificer,Spear)LINEAGE : HI_C04 : 5 : Blue-0.5, NONE-0.2, Strawberry-0.2, NONE-0.2, White-0.5, NONE-0.5, Cyan-0
+(Rivulet)HI_B09 : 2-Centiwing, 3-Caramel
+(Artificer,Spear)HI_B09 : 3-Dropwig, 2-White
+(Saint)HI_B09 : 2-Centiwing, 3-White
+(Inv)HI_B09 : 3-Dropwig, 2-Train
+(Rivulet)HI_B15 : 2-Centipede, 3-Centipede
+(Artificer,Spear)HI_B15 : 2-Small Centipede-2, 3-Centipede-{0.55}, 2-Centipede-{0.72}, 3-Centipede-{0.68}
+(Saint)HI_B15 : 2-Centipede, 3-Centipede-3
+(Inv)HI_B15 : 2-Small Centipede-2, 3-RedCentipede, 2-RedCentipede, 3-RedCentipede
+(Rivulet)HI_C04 : 7-Eel, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(Artificer,Spear)HI_C04 : 5-Cyan, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(Saint)HI_C04 : 5-Lantern Mouse-6, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(Inv)HI_C04 : 5-Train, 7-TentaclePlant-{PreCycle}, 5-Cyan-{PreCycle}
+(Rivulet)HI_B07 : 2-EggBug, 3-Centiwing, 3-TentaclePlant-{PreCycle}
+(Artificer,Spear)HI_B07 : 3-Pink-2, 2-EggBug, 3-TentaclePlant-{PreCycle}
+(Saint)HI_B07 : 2-Strawberry, 3-Centiwing, 3-TentaclePlant-{PreCycle}
+(Inv)HI_B07 : 3-Train-2, 2-SpitterSpider, 3-TentaclePlant-{PreCycle}
+(Rivulet)HI_C05 : 3-EggBug, 4-Pink
+(Saint)HI_C05 : 3-Yellow-3, 4-Yellow-3
+(Inv)HI_C05 : 3-SpitterSpider, 4-Train
+(Gourmand,Rivulet)HI_A04 : 2-Mimic-{18}
+(Saint)HI_A04 : 2-Red
+(Rivulet)HI_C11 : 3-Yellow-2, 4-Cyan
+(Artificer,Spear)HI_C11 : 3-Cyan
+(Saint)HI_C11 : 3-White, 4-Cyan
+(Inv)HI_C11 : 3-Train
+(Gourmand)HI_C03 : 3-Cyan, 3-Eel-{PreCycle}
+(Red,Artificer)HI_C03 : 3-Eel-{PreCycle}
+(Inv)HI_C03 : 3-Train, 3-Eel-{PreCycle}
+(Saint)HI_D01 : 2-Lantern Mouse-5, 2-Cyan-2-{PreCycle}
+(Artificer,Spear)HI_A17 : 3-Green, 3-Cyan-{PreCycle}
+(Saint)HI_A17 : 3-Lantern Mouse-4, 3-Cyan-{PreCycle}
+(Inv)HI_A17 : 3-Train, 3-Cyan-{PreCycle}
+(Gourmand,Rivulet)HI_B05 : 3-Cyan
+(Artificer,Spear,Inv)HI_B05 : 3-Dropwig
+(Saint)HI_B05 : 3-Cyan-3, 3-Lantern Mouse-6
+(Rivulet)HI_A16 : 4-Caramel
+(Artificer,Spear)HI_A16 : 4-Blue
+(Saint)HI_A16 : 4-Centipede-3
+(Inv)HI_A16 : 4-Train
+(Rivulet)HI_A25 : 2-Centipede-2
+(Artificer,Spear)HI_A25 : 2-Dropbug
+(Saint)HI_A25 : 2-Centipede-3
+(Inv)HI_A25 : 2-Dropbug
+(Gourmand)HI_B06 : 4-Red
+(Rivulet)HI_B06 : 4-Yellow-2
+(Artificer,Spear)HI_B06 : 3-Cyan, 4-Red
+(Saint)HI_B06 : 4-Yellow-5
+(Inv)HI_B06 : 3-SpitterSpider, 4-Train
+(Artificer,Spear)LINEAGE : HI_C11 : 4 : Blue-0.4, Dropwig-1, Cyan-0
+(Inv)LINEAGE : HI_C11 : 4 : Train-0
+(Artificer,Spear)LINEAGE : HI_A04 : 2 : Mimic-{18}-0.7, TentaclePlant-0
+(Inv)LINEAGE : HI_A04 : 2 : TentaclePlant-0
+(Artificer,Spear)LINEAGE : HI_C03 : 3 : White-0.2, Cyan-0
+(Rivulet,Saint,Inv)HI_A10 : 3-Centiwing
+(Rivulet)HI_C01 : 4-Yellow-4
+(Saint)HI_C01 : 4-Yellow-5
+(Saint,Inv)HI_B13 : 2-Yellow-5
+(Saint,Inv)HI_C02 : 5-Yellow-3
+(Saint)HI_B03 : 3-Centiwing-2
+HI_W03 : 4-DropWig
+HI_W04 : 5-DropWig
+HI_W07 : 4-Garbage Worm-4, 4-CicadaB, 4-CicadaA, 5-Green, 6-Green
+HI_W11 : 5-White
+HI_W12 : 3-Garbage Worm-3, 4-BigNeedle, 4-SmallNeedle-2, 9-Green, 12-Eel-{PreCycle}
+HI_W17 : 6-CicadaB-3, 5-CicadaA-2
+HI_W19 : 1-Pink
+LINEAGE : HI_W12 : 11 : Mimic-{16}-0.1, TentaclePlant-0
+LINEAGE : HI_W15 : 4 : Pink-0.9, White-0.2, Blue-0.5, Pink-0.2, Red-0
+(Watcher)LINEAGE : HI_B06 : 3 : Green-0.2, Blue-0.5, White-0.2, Red-0
+(Watcher)HI_A04 : 2-Mimic-{18}
+(Watcher)HI_A17W : 3-Cyan-{PreCycle}
+(Watcher)HI_B05 : 3-Cyan
+(Watcher)HI_B06 : 4-Red
+(Spear)HI_C03 : 3-Eel-{PreCycle}
+END CREATURES
+BAT MIGRATION BLOCKAGES
+END BAT MIGRATION BLOCKAGES

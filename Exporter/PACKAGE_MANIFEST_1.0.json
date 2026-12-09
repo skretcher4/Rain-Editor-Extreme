@@ -1,0 +1,252 @@
+{
+  "schema": "Rain_Editor_Xtreme.PackageManifest/3",
+  "version": "1.0.48",
+  "file_count": 131,
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 885,
+      "sha256": "2cbdf8108d0360e46744527ca2ebabc173b4d7219b9d245864c443391c9df0c8"
+    },
+    {
+      "path": "BUILD_1.0.bat",
+      "bytes": 1188,
+      "sha256": "e50eff94c02ebc88cd1610edbf7a2ac7bccdc655f14d56928f901e597d120c38"
+    },
+    {
+      "path": "EXPORT_ROOM_1.0.bat",
+      "bytes": 857,
+      "sha256": "e64004226bdb44cc31d864f90b297dab6b24d1428d9db7a391068a0511726ad5"
+    },
+    {
+      "path": "FIRST_RUN.txt",
+      "bytes": 939,
+      "sha256": "36b0325f47457eca81d67545399e0b57e10b40754057d691036e418eef15ce8a"
+    },
+    {
+      "path": "LOCAL_VALIDATION.txt",
+      "bytes": 2205,
+      "sha256": "1e9186aea93063eb924814b02a4befcdbc43d2b7c02ca93a63f325d0f4bcf5a6"
+    },
+    {
+      "path": "OVERHAUL_1.0.46.md",
+      "bytes": 926,
+      "sha256": "f143a427ac5b793dc84b28cae0293751f097103225abc1d22ea7d30c127e92a3"
+    },
+    {
+      "path": "PACK_EXISTING_CAPTURE_EXACT.bat",
+      "bytes": 635,
+      "sha256": "d28f7e0e6ce362c2842de2764bde6407265019702615502433a70cdd96ef9ebd"
+    },
+    {
+      "path": "PACK_EXISTING_CAPTURE_FAST.bat",
+      "bytes": 1069,
+      "sha256": "34e7040ec18a83c454a8bf1bc445ae38e49d8e50a32079b3a2c59d14ab99c48c"
+    },
+    {
+      "path": "PROOF_REQUIREMENTS.md",
+      "bytes": 3902,
+      "sha256": "d48181e2ee8992078b6f325ba24b96905d30f7187038e8329ce2dff43fc3802e"
+    },
+    {
+      "path": "README_1.0.txt",
+      "bytes": 6023,
+      "sha256": "9dc415a6161ee2600e6865aae9c6097cb273909f72ab771e29a34045002417b6"
+    },
+    {
+      "path": "RELEASE_NOTES_1.0.txt",
+      "bytes": 2106,
+      "sha256": "53b7ccfd58613c978ceed535ad2ab0b92af6de729721d44f76aa009cf365670a"
+    },
+    {
+      "path": "SELF_TEST_1.0.bat",
+      "bytes": 390,
+      "sha256": "f9f2494e38fdae335f4353806615fce3b9db94dfb31f5208e01ecb1a15510636"
+    },
+    {
+      "path": "RENDERER_SOURCES.txt",
+      "bytes": 1443,
+      "sha256": "d48f4543cc9dc559874ad1634d008f939ebe5cb5e0abd252b37d9c412be72102"
+    },
+    {
+      "path": "VERIFY_BUILD_1.0.bat",
+      "bytes": 480,
+      "sha256": "1e427be06df5eb526419e7dfc8386a20140d7decc4830c1297c543efcb99611c"
+    },
+    {
+      "path": "VERSION.txt",
+      "bytes": 7,
+      "sha256": "b4085198dd83b207217dd02e58cf9ac9a808935c3cfc2a7f51ba1e14d7976cbb"
+    },
+    {
+      "path": "proof/PACKER_POLICY_PROOF.json",
+      "bytes": 1625,
+      "sha256": "0e8e4e8fe195b28b3e36f107308d8acfc5dd8b93ac0f00b6841e54aa1660c607"
+    },
+    {
+      "path": "proof/README_PROOF_GENERATED_HERE.txt",
+      "bytes": 594,
+      "sha256": "ede475d453229ae7004b72091bb44aa17c0b3cec18dcb5b02c00f5a560f543b6"
+    },
+    {
+      "path": "proof/RUNTIME_PROOF.json",
+      "bytes": 913,
+      "sha256": "3f4b87d15d3e31044de2aaed3b72292024eab2e877ad1aaa3d77e3f7b2030936"
+    },
+    {
+      "path": "proof_template/LOCAL_PACKER_POLICY_PROOF.json",
+      "bytes": 790,
+      "sha256": "c6699f070ac2b6098fd21987ec8796700d82672dc645d9654ea6bf972866c609"
+    },
+    {
+      "path": "proof_template/LOCAL_RUNTIME_PROOF.json",
+      "bytes": 668,
+      "sha256": "3c7deaacf550c77c3d4ce1a6a507e9fd9cb479ab54aa4aada92bb30881337a62"
+    },
+    {
+      "path": "proof_template/SELFTEST_PROOF.json",
+      "bytes": 4867,
+      "sha256": "4eb775d360652bd57e5888b457a160af0f2011493aefac240743b57ba36c485d"
+    },
+    {
+      "path": "runtime/GfxPluginNativeRender-x64_v181.dll",
+      "bytes": 117248,
+      "sha256": "cc317350608ade852d437a00bc2f5685a2ea9497eb3ed98e274778d9a326c591"
+    },
+    {
+      "path": "runtime/NativeParallax_v181_VWROOM4_DEPTH30.hlsl",
+      "bytes": 3735,
+      "sha256": "73f87c817607faa9a3ac55b940dcbc231ce6d2d2dc6868dae9d409c672b71c60"
+    },
+    {
+      "path": "runtime/Rendering_v181.cs",
+      "bytes": 39895,
+      "sha256": "a7e53d8a56ed5b277211161bdcdedc22ac8e34696ce26c7e33e7c6127a5725fd"
+    },
+    {
+      "path": "runtime/ShaderFixes.cs",
+      "bytes": 54100,
+      "sha256": "e038e341048ac4015cbf50cc992ba4a4463363f96a69fbf1ef85ef2fc2e9f09e"
+    },
+    {
+      "path": "runtime/VoxelMapView.cs",
+      "bytes": 62019,
+      "sha256": "fffee75c21305d9f9470f591dc08d66d4883b3b7e04428d4c3beeca5203822e8"
+    },
+    {
+      "path": "runtime/VoxelMap_v181.cs",
+      "bytes": 121498,
+      "sha256": "0e8edab5e0580c44954f134ba40f02ae0516df1225c2c438a834a3f8a0916d90"
+    },
+    {
+      "path": "runtime/VoxelWorld_v181.cs",
+      "bytes": 10894,
+      "sha256": "6fe5a05a3bd1ec9e2a320218c928d76b62b1856f72003ce998f2ed7dcb388cc9"
+    },
+    {
+      "path": "runtime_payload/GfxPluginNativeRender-x64_v181.bin",
+      "bytes": 117248,
+      "sha256": "cc317350608ade852d437a00bc2f5685a2ea9497eb3ed98e274778d9a326c591"
+    },
+    {
+      "path": "tools/bootstrap_authoring_core.py",
+      "bytes": 4958,
+      "sha256": "af9e7d379f6fa151c630ffa6c025c7eaa14124893d3bf57d4d88a3b848482663"
+    },
+    {
+      "path": "tools/build_1_0.py",
+      "bytes": 8457,
+      "sha256": "9c63dc7bf3268c2d711549f71764e0261b13d0b9fe47293c740e8fa7fcd5309d"
+    },
+    {
+      "path": "tools/common.py",
+      "bytes": 3982,
+      "sha256": "afa6f8123ecbcf14510fcb1470db54564cce1fec5bd21ef9e1846f32d0dea35c"
+    },
+    {
+      "path": "tools/ensure_fast_deps.py",
+      "bytes": 956,
+      "sha256": "32febeb0bf8564bfaf8e2c882640e2e2d6fbd2e7bf746f13b2c2c0323c2779fd"
+    },
+    {
+      "path": "tools/export_room.py",
+      "bytes": 1960,
+      "sha256": "85fb5aa53a2aa6d0085ca739e39bed08c9b8c41e5b117bed281a773b7ba71941"
+    },
+    {
+      "path": "tools/image_lossless.py",
+      "bytes": 2168,
+      "sha256": "a647c3eb357201f0301ae001b8dd8a84edc54f677331381e9538ef16c6a1e285"
+    },
+    {
+      "path": "tools/instrument_capture.py",
+      "bytes": 13792,
+      "sha256": "4aef458e602c5e85c5b35f8a275fc0c3edaba798366d13f65ad5be54be2234e4"
+    },
+    {
+      "path": "tools/png_info.py",
+      "bytes": 370,
+      "sha256": "e9f42c0af0685412e98ff1705290805e647d86da07be87457bc8637ac49a5348"
+    },
+    {
+      "path": "tools/prove_stage_order.py",
+      "bytes": 18530,
+      "sha256": "3d4ac151a21d51df5f8787471b6a6a307fb2441fa6fec35b963fc3af2b972471"
+    },
+    {
+      "path": "tools/source_geometry.py",
+      "bytes": 3425,
+      "sha256": "628192aa8b84e3b302b44da6d177586418f315bdaab5c059637f3021faf47135"
+    },
+    {
+      "path": "tools/run_capture.py",
+      "bytes": 34005,
+      "sha256": "4c87bc5ef7efb317981c55d07c80c49ddaeab4b0165cf8e5801cb20063e51378"
+    },
+    {
+      "path": "tools/scan_renderer.py",
+      "bytes": 7219,
+      "sha256": "fa6cb399cb5a73ec5467e97488c9f9b7c21b592b259d392321a0163d7c98c5c3"
+    },
+    {
+      "path": "tools/selftest_1_0.py",
+      "bytes": 14962,
+      "sha256": "d1cd892a642cb2e96c6cab8c6716e1d6b0463f055fd986fc787f47bf2cb6d573"
+    },
+    {
+      "path": "tools/verify_build_state.py",
+      "bytes": 5959,
+      "sha256": "37b857d9a46ba7118b89176145b16249426c468cb400868691087beb32d99d89"
+    },
+    {
+      "path": "tools/verify_capture.py",
+      "bytes": 7635,
+      "sha256": "5b01f5a5c6012f9cc5695b1c18d9f1ed7a732b874cecfe56c619d2dba376794e"
+    },
+    {
+      "path": "tools/verify_instrumentation.py",
+      "bytes": 7225,
+      "sha256": "4c7d60de459c40993118c9927adeacee94d1a4d3ec9cddf04c43ce4866c4109b"
+    },
+    {
+      "path": "tools/verify_packer_policy.py",
+      "bytes": 4438,
+      "sha256": "0906f6f53bb25cf0bc44fd6bbf0318afbb677d945de0d3af90ff9a447073b8ce"
+    },
+    {
+      "path": "tools/verify_postbuild.py",
+      "bytes": 3734,
+      "sha256": "46d561ad0fd641fee12280d8ce150d2ce9a1e37cd3dd9bfbe31ec637dc2d098d"
+    },
+    {
+      "path": "tools/verify_runtime.py",
+      "bytes": 2580,
+      "sha256": "c6e6bdf93761c48d0b9a96dbf46f51a2538a5055f6ccaafb8c4c66ffa20f3d48"
+    },
+    {
+      "path": "tools/vwroom4_pack.py",
+      "bytes": 114725,
+      "sha256": "e5db6f14f7ff4defd95769cc4431e702bc4508bb7abc65db555f0eeb83f59c3f"
+    }
+  ]
+}

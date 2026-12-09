@@ -1,0 +1,18 @@
+RAIN EDITOR XTREME 1.0 — THIRD-PARTY ATTRIBUTION
+===================================================
+
+Authoring toolchain components
+  Copyright 2024-2026 pkhead
+  License: MIT; the bundled copyright/license notice is retained.
+
+Drizzle
+  https://github.com/pkhead/Drizzle
+  Pinned commit: 84d9283a0e411e43b9780236559629d5962d1942
+  License: MIT.
+  Rain Editor Xtreme builds the renderer toolchain and adds capture I/O; renderer algorithms remain unchanged.
+
+Drizzle.Data
+  https://github.com/SlimeCubed/Drizzle.Data
+  Renderer Graphics/Cast/Material/Prop/Effect data.
+
+See RENDERER_SOURCES.txt and PROOF_REQUIREMENTS.md for renderer verification details.
