@@ -41,4 +41,4 @@ Prerequisities
 
 
 ## Contributing
-Don't hestiate to report any bugs and complaints, you can contact me through Discord. Ill do my best to fix the issue.
+Don't hestiate to report any bugs and complaints, you can contact me through Discord (@trofez). Ill do my best to fix the issue.
