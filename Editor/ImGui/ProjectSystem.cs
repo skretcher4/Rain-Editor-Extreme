@@ -2618,6 +2618,7 @@ internal static partial class Program
             string externalWorld=ProjectFindExternalWorldFile(p,acr,p.WorldFile);
             if(!string.IsNullOrWhiteSpace(externalWorld))p.WorldFile=externalWorld;
             string worldDir=File.Exists(p.WorldFile)?Path.GetDirectoryName(p.WorldFile)??Path.Combine(root,"world",low):Path.Combine(root,"world",low);
+            if(string.IsNullOrWhiteSpace(p.WorldFile))p.WorldFile=Path.Combine(worldDir,"world_"+low+".txt");
             string worldRoot=FindCaseInsensitiveDirectory(root,"world");if(string.IsNullOrWhiteSpace(worldRoot))worldRoot=Path.Combine(root,"world");
             string roomDir=FindCaseInsensitiveDirectory(worldRoot,acr+"-rooms");if(string.IsNullOrWhiteSpace(roomDir))roomDir=Path.Combine(worldRoot,low+"-rooms");
             string gateDir=FindCaseInsensitiveDirectory(worldRoot,"gates");if(string.IsNullOrWhiteSpace(gateDir))gateDir=Path.Combine(worldRoot,"gates");
