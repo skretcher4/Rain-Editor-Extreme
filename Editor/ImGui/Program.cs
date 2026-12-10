@@ -1884,10 +1884,7 @@ internal static partial class Program
             }
             if(KeybindPressed(prefs.KeyModePreview)){core.ImGuiSetMode(8);shortcutConsumedThisFrame=true;return;}
             if(KeybindPressed(prefs.KeyModeDevTools)){if(!renderedPreviewLevelMode)core.SetPreviewModeEnabled(true);core.ImGuiSetMode(9);shortcutConsumedThisFrame=true;return;}
-            if(KeybindPressed(prefs.KeyRenderLevel)&&!core.ImGuiOfficialRenderRunning)
-            {
-                if(ProjectHasActiveProjectForRender())ProjectRequestRenderNameUi();else{core.ImGuiStartOfficialRender();showOfficialRenderWindow=true;}shortcutConsumedThisFrame=true;return;
-            }
+            // Official render keybind removed: voxel rendering is WIP/disabled for now.
         }
 
         if(KeybindPressed(prefs.KeyLoadProject)){ProjectLoadDialog();shortcutConsumedThisFrame=true;return;}
@@ -2103,14 +2100,8 @@ internal static partial class Program
                 RexOpenFilePicker("Execute Lua Script",initial,new[]{".lua"},path=>core?.ImGuiExecuteRainedLuaScript(path));
             }
 
-            // Rained keeps room rendering and Preferences under File, separated from saving.
-            RexImGui.Separator();
-            bool rr=core.ImGuiOfficialRenderRunning;
-            if(RexImGui.MenuItem(rr ? "Rendering..." : "Render Level",null,false,core.Document!=null&&!rr))
-            {
-                if(ProjectHasActiveProjectForRender())ProjectRequestRenderNameUi();
-                else{core.ImGuiStartOfficialRender();showOfficialRenderWindow=true;}
-            }
+            // Rained keeps Preferences under File, separated from saving.
+            // "Render Level" removed: voxel rendering is WIP/disabled for now.
             RexImGui.Separator();
             if(RexImGui.MenuItem("Preferences..."))showPreferences=true;
             RexImGui.Separator();
