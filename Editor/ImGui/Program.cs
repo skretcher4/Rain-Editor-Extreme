@@ -1384,11 +1384,10 @@ internal static partial class Program
         string dataRoot=SharedDrizzleDataRoot();
         bool dataReady=File.Exists(Path.Combine(dataRoot,"Graphics","Init.txt"));
         bool soundsReady=SharedAmbientSoundsReady();
-        string exporter=core?.ImGuiFindExporterRootForPreview()??string.Empty;
-        bool rendererReady=!string.IsNullOrWhiteSpace(exporter)&&File.Exists(Path.Combine(exporter,"proof","BUILD_PROOF.json"));
+        // Voxel rendering (pinned Drizzle renderer) removed from setup for now: WIP.
         lock(assetBootstrapSync)
         {
-            assetBootstrapNeeded=!(dataReady&&rendererReady&&soundsReady);
+            assetBootstrapNeeded=!(dataReady&&soundsReady);
             if(!assetBootstrapNeeded && !firstRunWelcomeOpened && !firstRunWelcomePending)
             {
                 bool seen=false;try{seen=File.Exists(FirstRunWelcomeMarkerPath);}catch{}
@@ -1396,9 +1395,8 @@ internal static partial class Program
             }
             if(!assetInstallRunning&&!assetInstallFailed)
             {
-                if(!dataReady&&!rendererReady&&!soundsReady)assetInstallStatus="Drizzle.Data, the pinned renderer and Rain World ambient sounds are not installed yet.";
+                if(!dataReady&&!soundsReady)assetInstallStatus="Drizzle.Data and Rain World ambient sounds are not installed yet.";
                 else if(!dataReady)assetInstallStatus="Drizzle.Data assets are not installed yet.";
-                else if(!rendererReady)assetInstallStatus="Pinned Drizzle renderer is not prepared yet.";
                 else if(!soundsReady)assetInstallStatus="Rain World ambient sound preview assets are not installed yet.";
                 else assetInstallStatus="Editor assets ready.";
             }
@@ -1539,15 +1537,12 @@ internal static partial class Program
         ImGui.SetCursorPos(new Vector2(Math.Max(20f,(avail.X-size.X)*.5f),Math.Max(20f,(avail.Y-size.Y)*.5f)));
         RexImGui.BeginChild("##DrizzleBootstrap",size,true);
         ImGui.Text("Editor assets / Drizzle setup");RexImGui.Separator();
-        ImGui.TextWrapped("Rain Editor Xtreme installs Drizzle.Data, the pinned official renderer, and the Ambient Sounds subset used by the Sound DevTools preview. Sound files stay on disk and are streamed only while Play is active.");
+        ImGui.TextWrapped("Rain Editor Xtreme installs Drizzle.Data and the Ambient Sounds subset used by the Sound DevTools preview. Sound files stay on disk and are streamed only while Play is active.");
         ImGui.Spacing();
         string dataRoot=SharedDrizzleDataRoot();
         bool dataReady=File.Exists(Path.Combine(dataRoot,"Graphics","Init.txt"));
-        string exporter=core?.ImGuiFindExporterRootForPreview()??string.Empty;
-        bool rendererReady=!string.IsNullOrWhiteSpace(exporter)&&File.Exists(Path.Combine(exporter,"proof","BUILD_PROOF.json"));
         bool soundsReady=SharedAmbientSoundsReady();
         ImGui.BulletText("Drizzle.Data: "+(dataReady?"Ready":"Missing"));
-        ImGui.BulletText("Pinned Drizzle renderer: "+(rendererReady?"Ready":"Missing"));
         ImGui.BulletText("Rain World Ambient Sounds: "+(soundsReady?"Ready":"Missing"));
         float progress;string status,error,log;bool running,failed;
         lock(assetBootstrapSync){progress=assetInstallProgress;status=assetInstallStatus;error=assetInstallError;log=assetInstallLog;running=assetInstallRunning;failed=assetInstallFailed;}
