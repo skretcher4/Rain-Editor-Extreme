@@ -6,6 +6,14 @@ from common import *
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--root',default=str(Path(__file__).resolve().parents[1])); ap.add_argument('--proof-out'); a=ap.parse_args(); root=Path(a.root).resolve(); r=root/'runtime'
     dll=r/'GfxPluginNativeRender-x64_v181.dll'; hlsl=r/'NativeParallax_v181_VWROOM4_DEPTH30.hlsl'; vm=r/'VoxelMap_v181.cs'; sf=r/'ShaderFixes.cs'
+    if not any(p.exists() for p in [dll,hlsl,vm,sf]):
+        # Voxel rendering runtime removed on purpose (WIP). Still write a proof
+        # file (marked not verified) so the capture proof-hash chain stays intact.
+        proofdir=root/'proof'; proofdir.mkdir(parents=True,exist_ok=True)
+        skip_proof={'schema':'Rain_Editor_Xtreme.RuntimeProof/1','created_utc':utc_stamp(),'runtime_version':'v181','voxel_runtime':'absent-removed-wip','verified':False}
+        out=Path(a.proof_out).resolve() if a.proof_out else proofdir/'RUNTIME_PROOF.json'; write_json(out,skip_proof)
+        print('RUNTIME VERIFY SKIP: voxel runtime ausente (removido)')
+        return 0
     for p in [dll,hlsl,vm,sf]:
         if not p.exists(): die('runtime file ausente '+str(p))
     hs=hlsl.read_text(encoding='utf-8',errors='replace').replace(' ','')

@@ -107,14 +107,18 @@ def main():
     rve_step(9,total_steps,'Verifying native runtime payload')
     runtime_dll = root/'runtime'/'GfxPluginNativeRender-x64_v181.dll'
     runtime_payload = root/'runtime_payload'/'GfxPluginNativeRender-x64_v181.bin'
-    if not runtime_dll.is_file():
+    if not runtime_dll.is_file() and not runtime_payload.is_file():
+        # Voxel rendering runtime removed on purpose (WIP): room rendering does not need it.
+        print('RUNTIME SKIP: voxel runtime ausente (removido), seguindo sem ele')
+    else:
+        if not runtime_dll.is_file():
+            runtime_dll.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(runtime_payload, runtime_dll)
+            print('RUNTIME DLL RESTORE PASS:', runtime_dll)
         if not runtime_payload.is_file():
-            die('runtime DLL ausente e payload de recuperacao ausente: '+str(runtime_dll))
-        runtime_dll.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(runtime_payload, runtime_dll)
-        print('RUNTIME DLL RESTORE PASS:', runtime_dll)
-    if sha256_file(runtime_dll) != sha256_file(runtime_payload):
-        die('runtime DLL difere do payload de recuperacao; abortando em vez de usar binario incerto')
+            die('runtime payload de recuperacao ausente: '+str(runtime_payload))
+        if sha256_file(runtime_dll) != sha256_file(runtime_payload):
+            die('runtime DLL difere do payload de recuperacao; abortando em vez de usar binario incerto')
     rve_step(10,total_steps,'Proving renderer stage order')
     run([py,tools/'prove_stage_order.py','--root',root],capture=False)
     rve_step(11,total_steps,'Verifying post-build output')

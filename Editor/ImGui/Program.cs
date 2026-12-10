@@ -1384,10 +1384,11 @@ internal static partial class Program
         string dataRoot=SharedDrizzleDataRoot();
         bool dataReady=File.Exists(Path.Combine(dataRoot,"Graphics","Init.txt"));
         bool soundsReady=SharedAmbientSoundsReady();
-        // Voxel rendering (pinned Drizzle renderer) removed from setup for now: WIP.
+        string exporter=core?.ImGuiFindExporterRootForPreview()??string.Empty;
+        bool rendererReady=!string.IsNullOrWhiteSpace(exporter)&&File.Exists(Path.Combine(exporter,"proof","BUILD_PROOF.json"));
         lock(assetBootstrapSync)
         {
-            assetBootstrapNeeded=!(dataReady&&soundsReady);
+            assetBootstrapNeeded=!(dataReady&&rendererReady&&soundsReady);
             if(!assetBootstrapNeeded && !firstRunWelcomeOpened && !firstRunWelcomePending)
             {
                 bool seen=false;try{seen=File.Exists(FirstRunWelcomeMarkerPath);}catch{}
@@ -1395,8 +1396,9 @@ internal static partial class Program
             }
             if(!assetInstallRunning&&!assetInstallFailed)
             {
-                if(!dataReady&&!soundsReady)assetInstallStatus="Drizzle.Data and Rain World ambient sounds are not installed yet.";
+                if(!dataReady&&!rendererReady&&!soundsReady)assetInstallStatus="Drizzle.Data, the pinned renderer and Rain World ambient sounds are not installed yet.";
                 else if(!dataReady)assetInstallStatus="Drizzle.Data assets are not installed yet.";
+                else if(!rendererReady)assetInstallStatus="Pinned Drizzle renderer is not prepared yet.";
                 else if(!soundsReady)assetInstallStatus="Rain World ambient sound preview assets are not installed yet.";
                 else assetInstallStatus="Editor assets ready.";
             }
@@ -1537,12 +1539,15 @@ internal static partial class Program
         ImGui.SetCursorPos(new Vector2(Math.Max(20f,(avail.X-size.X)*.5f),Math.Max(20f,(avail.Y-size.Y)*.5f)));
         RexImGui.BeginChild("##DrizzleBootstrap",size,true);
         ImGui.Text("Editor assets / Drizzle setup");RexImGui.Separator();
-        ImGui.TextWrapped("Rain Editor Xtreme installs Drizzle.Data and the Ambient Sounds subset used by the Sound DevTools preview. Sound files stay on disk and are streamed only while Play is active.");
+        ImGui.TextWrapped("Rain Editor Xtreme installs Drizzle.Data, the pinned official renderer, and the Ambient Sounds subset used by the Sound DevTools preview. Sound files stay on disk and are streamed only while Play is active.");
         ImGui.Spacing();
         string dataRoot=SharedDrizzleDataRoot();
         bool dataReady=File.Exists(Path.Combine(dataRoot,"Graphics","Init.txt"));
+        string exporter=core?.ImGuiFindExporterRootForPreview()??string.Empty;
+        bool rendererReady=!string.IsNullOrWhiteSpace(exporter)&&File.Exists(Path.Combine(exporter,"proof","BUILD_PROOF.json"));
         bool soundsReady=SharedAmbientSoundsReady();
         ImGui.BulletText("Drizzle.Data: "+(dataReady?"Ready":"Missing"));
+        ImGui.BulletText("Pinned Drizzle renderer: "+(rendererReady?"Ready":"Missing"));
         ImGui.BulletText("Rain World Ambient Sounds: "+(soundsReady?"Ready":"Missing"));
         float progress;string status,error,log;bool running,failed;
         lock(assetBootstrapSync){progress=assetInstallProgress;status=assetInstallStatus;error=assetInstallError;log=assetInstallLog;running=assetInstallRunning;failed=assetInstallFailed;}
@@ -1884,7 +1889,10 @@ internal static partial class Program
             }
             if(KeybindPressed(prefs.KeyModePreview)){core.ImGuiSetMode(8);shortcutConsumedThisFrame=true;return;}
             if(KeybindPressed(prefs.KeyModeDevTools)){if(!renderedPreviewLevelMode)core.SetPreviewModeEnabled(true);core.ImGuiSetMode(9);shortcutConsumedThisFrame=true;return;}
-            // Official render keybind removed: voxel rendering is WIP/disabled for now.
+            if(KeybindPressed(prefs.KeyRenderLevel)&&!core.ImGuiOfficialRenderRunning)
+            {
+                if(ProjectHasActiveProjectForRender())ProjectRequestRenderNameUi();else{core.ImGuiStartOfficialRender();showOfficialRenderWindow=true;}shortcutConsumedThisFrame=true;return;
+            }
         }
 
         if(KeybindPressed(prefs.KeyLoadProject)){ProjectLoadDialog();shortcutConsumedThisFrame=true;return;}
@@ -2100,8 +2108,14 @@ internal static partial class Program
                 RexOpenFilePicker("Execute Lua Script",initial,new[]{".lua"},path=>core?.ImGuiExecuteRainedLuaScript(path));
             }
 
-            // Rained keeps Preferences under File, separated from saving.
-            // "Render Level" removed: voxel rendering is WIP/disabled for now.
+            // Rained keeps room rendering and Preferences under File, separated from saving.
+            RexImGui.Separator();
+            bool rr=core.ImGuiOfficialRenderRunning;
+            if(RexImGui.MenuItem(rr ? "Rendering..." : "Render Level",null,false,core.Document!=null&&!rr))
+            {
+                if(ProjectHasActiveProjectForRender())ProjectRequestRenderNameUi();
+                else{core.ImGuiStartOfficialRender();showOfficialRenderWindow=true;}
+            }
             RexImGui.Separator();
             if(RexImGui.MenuItem("Preferences..."))showPreferences=true;
             RexImGui.Separator();

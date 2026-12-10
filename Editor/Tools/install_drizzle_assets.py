@@ -315,8 +315,19 @@ def main() -> int:
         pass
     emit(0.56, "Single Shared Source tree ready")
 
-    # Voxel rendering (pinned Drizzle renderer build via build_1_0.py) removed
-    # from first-run setup for now: WIP. The renderer is no longer prepared here.
+    if renderer_ready(exporter):
+        emit(0.98, "Pinned Drizzle renderer already ready")
+    else:
+        build = exporter / "tools" / "build_1_0.py"
+        if not build.is_file():
+            raise RuntimeError("Exporter build script not found: " + str(build))
+        emit(0.58, "Preparing pinned Drizzle renderer")
+        run_stream(
+            [sys.executable, str(build), "--root", str(exporter), "--fresh"], cwd=exporter,
+            progress_base=0.58, progress_span=0.40, parse_build_steps=True,
+        )
+        if not renderer_ready(exporter):
+            raise RuntimeError("Drizzle build finished but BUILD_PROOF/ConsoleApp is still missing")
 
     emit(1.0, "Editor assets ready")
     print("RVE_ASSET_DONE|" + str(data), flush=True)
