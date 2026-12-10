@@ -8,7 +8,7 @@ Im new on Github so if you can give me tips or help to improve this readme is mu
 
 ## Main Features
 - Editor .txt to voxel room render (Mod is not Finished yet)
-- Voxel room preview
+- Voxel room preview (wip)
 - A complete rain world level editor
 - A complete voxel room editor (wip)
 
