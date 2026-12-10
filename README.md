@@ -6,7 +6,7 @@ This project was made with a lot of AI help, but i tried my best to be as polish
 
 Im new on Github so if you can give me tips or help to improve this readme is much apreciated
 
-Many of the UI looks and code are based on the rained editor.
+Many of the UI looks are based on the rained editor.
 
 ## Main Features
 - Editor .txt to voxel room render (Mod is not Finished yet)
