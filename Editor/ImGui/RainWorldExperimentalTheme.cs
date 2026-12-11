@@ -256,6 +256,7 @@ internal static class RexImGui
     {
         if(!RW)return;
         bool hover=ImGuiNET.ImGui.IsItemHovered(),active=ImGuiNET.ImGui.IsItemActive();
+        if(hover)ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.Hand);
         var a=A(id,hover,active,selected);
         RRect(ImGuiNET.ImGui.GetWindowDrawList(),mn,mx,a,active,selected);
     }
@@ -263,11 +264,11 @@ internal static class RexImGui
     public static bool Button(string label)=>Button(label,Vector2.Zero);
     public static bool Button(string label,Vector2 size)
     {
-        if(!RW)return ImGuiNET.ImGui.Button(label,size);
+        if(!RW){bool plainHit=ImGuiNET.ImGui.Button(label,size);if(ImGuiNET.ImGui.IsItemHovered())ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.Hand);return plainHit;}
         Vector2 text=ImGuiNET.ImGui.CalcTextSize(Visible(label));var st=ImGuiNET.ImGui.GetStyle();
         float w=size.X==0?text.X+st.FramePadding.X*2:size.X<0?Math.Max(1,ImGuiNET.ImGui.GetContentRegionAvail().X+size.X):size.X;
         float h=size.Y==0?text.Y+st.FramePadding.Y*2:size.Y;
-        bool toggled=StyleSignalsToggled();bool hit=ImGuiNET.ImGui.InvisibleButton(label,new Vector2(w,h));bool hover=ImGuiNET.ImGui.IsItemHovered();bool active=ImGuiNET.ImGui.IsItemActive();var a=A(label,hover,active,toggled);Vector2 mn=ImGuiNET.ImGui.GetItemRectMin(),mx=ImGuiNET.ImGui.GetItemRectMax();var dl=ImGuiNET.ImGui.GetWindowDrawList();RRect(dl,mn,mx,a,active,toggled);
+        bool toggled=StyleSignalsToggled();bool hit=ImGuiNET.ImGui.InvisibleButton(label,new Vector2(w,h));bool hover=ImGuiNET.ImGui.IsItemHovered();if(hover)ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.Hand);bool active=ImGuiNET.ImGui.IsItemActive();var a=A(label,hover,active,toggled);Vector2 mn=ImGuiNET.ImGui.GetItemRectMin(),mx=ImGuiNET.ImGui.GetItemRectMax();var dl=ImGuiNET.ImGui.GetWindowDrawList();RRect(dl,mn,mx,a,active,toggled);
         string vis=Visible(label);if(vis.Length>0){Vector2 ts=ImGuiNET.ImGui.CalcTextSize(vis);Vector2 p=(mn+mx-ts)*.5f;dl.AddText(p,U(ControlColor(a)),vis);}return hit;
     }
     public static bool SmallButton(string label)
@@ -275,9 +276,9 @@ internal static class RexImGui
 
     public static bool Checkbox(string label,ref bool v)
     {
-        if(!RW)return ImGuiNET.ImGui.Checkbox(label,ref v);
+        if(!RW){bool plainHit=ImGuiNET.ImGui.Checkbox(label,ref v);if(ImGuiNET.ImGui.IsItemHovered())ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.Hand);return plainHit;}
         var st=ImGuiNET.ImGui.GetStyle();float box=24f;string vis=Visible(label);Vector2 ts=ImGuiNET.ImGui.CalcTextSize(vis);float h=Math.Max(box,ts.Y);float w=box+(vis.Length>0?st.ItemInnerSpacing.X+ts.X:0);
-        bool hit=ImGuiNET.ImGui.InvisibleButton(label,new Vector2(w,h));if(hit)v=!v;bool hover=ImGuiNET.ImGui.IsItemHovered();bool active=ImGuiNET.ImGui.IsItemActive();var a=A(label,hover,active);float mul=Math.Clamp(ImGuiNET.ImGui.GetIO().DeltaTime*60f,.25f,4f);a.SymbolHalf=hover?LerpTick(a.SymbolHalf,1,.07f*mul,.0166667f*mul):0;
+        bool hit=ImGuiNET.ImGui.InvisibleButton(label,new Vector2(w,h));if(hit)v=!v;bool hover=ImGuiNET.ImGui.IsItemHovered();if(hover)ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.Hand);bool active=ImGuiNET.ImGui.IsItemActive();var a=A(label,hover,active);float mul=Math.Clamp(ImGuiNET.ImGui.GetIO().DeltaTime*60f,.25f,4f);a.SymbolHalf=hover?LerpTick(a.SymbolHalf,1,.07f*mul,.0166667f*mul):0;
         Vector2 mn=ImGuiNET.ImGui.GetItemRectMin(),sq0=mn+new Vector2(0,(h-box)*.5f),sq1=sq0+new Vector2(box);var dl=ImGuiNET.ImGui.GetWindowDrawList();RRect(dl,sq0,sq1,a,active,false,new Vector2(4,4));
         float pulse=(.5f-.5f*MathF.Sin(a.Sin/30f*MathF.PI*2f))*a.SizeBump;Vector4 icon=Mix(ControlColor(a),VeryDark,pulse);float alpha=v?1f:a.SymbolHalf*.25f;uint tint=U(new Vector4(icon.X,icon.Y,icon.Z,alpha));Vector2 center=(sq0+sq1)*.5f;
         if(!Program.RainWorldUiTrySprite(dl,"Menu_Symbol_CheckBox",center,20,20,tint)&&alpha>.01f){dl.AddLine(center+new Vector2(-6,0),center+new Vector2(-1,5),tint,2);dl.AddLine(center+new Vector2(-1,5),center+new Vector2(7,-6),tint,2);}

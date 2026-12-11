@@ -9,7 +9,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $rexLocal = Join-Path $env:LOCALAPPDATA 'REX'
 if (-not $ResultPath) { $ResultPath = Join-Path $rexLocal 'Logs\dependencies_result.ini' }
 if (-not $LogPath) { $LogPath = Join-Path $rexLocal 'Logs\dependencies_setup.log' }
@@ -230,93 +229,27 @@ function Find-Dotnet {
     }
     return $partial
 }
-function Download-Official([string]$url,[string]$destination) {
-    if (-not ($url -match '^https://(www\.python\.org|dot\.net|dotnet\.microsoft\.com)/')) { throw "Unapproved download URL: $url" }
-    $attempts = @('Invoke-WebRequest','BITS','curl.exe','WebClient')
-    foreach($method in $attempts) {
-        try {
-            Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
-            Log "Download method: $method"
-            if ($method -eq 'Invoke-WebRequest') {
-                Invoke-WebRequest -Uri $url -OutFile $destination -UseBasicParsing -TimeoutSec 180
-            } elseif($method -eq 'BITS') {
-                Import-Module BitsTransfer -ErrorAction Stop
-                Start-BitsTransfer -Source $url -Destination $destination -ErrorAction Stop
-            } elseif($method -eq 'curl.exe') {
-                $curl = (Get-Command curl.exe -ErrorAction Stop).Source
-                & $curl -f -L --retry 2 --connect-timeout 20 --max-time 240 -o $destination $url | Out-Null
-                if ($LASTEXITCODE -ne 0) { throw 'curl download failed' }
-            } else {
-                $client = New-Object Net.WebClient
-                try { $client.DownloadFile($url,$destination) } finally { $client.Dispose() }
-            }
-            if((Get-Item -LiteralPath $destination).Length -lt 10000) { throw 'Download is unexpectedly small' }
-            return
-        } catch { Log "Download $method failed: $($_.Exception.Message)" }
-    }
-    throw 'All four official download methods failed. Verify internet, proxy and TLS.'
-}
 function Install-Python {
-    if(Find-Python) { Log 'Python became available before install; skipping all installers.'; return }
-    Phase 'Installing Python 3.13...'
-    $temp = Join-Path $rexLocal 'InstallCache'
-    New-Item -ItemType Directory -Path $temp -Force | Out-Null
-    $installer = Join-Path $temp 'python-3.13.17-amd64.exe'
-    $expectedHash = '5DA012101BA2E17113A9A1CD901E9CE1441086F2B7ECB5DE06EC94163899A190'
-    $errors = @()
-    try {
-        Download-Official 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe' $installer
-        $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToUpperInvariant()
-        if ($hash -ne $expectedHash) { throw 'Python installer SHA-256 did not match Python.org' }
-        $sig = Get-AuthenticodeSignature -LiteralPath $installer
-        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Python Software Foundation') { throw 'Python installer did not pass publisher signature verification' }
-        $target = Join-Path $rexLocal 'Runtime\Python313'
-        $proc = Start-Process -FilePath $installer -ArgumentList @('/quiet','InstallAllUsers=0','PrependPath=1','Include_test=0',('TargetDir=\"'+$target+'\"')) -Wait -PassThru
-        if ($proc.ExitCode -notin @(0,3010)) { throw "Python setup exit code: $($proc.ExitCode)" }
-        if (Python-Version (Join-Path $target 'python.exe')) { return }
-        throw 'Python installer finished but executable was not found'
-    } catch { $errors += $_.Exception.Message; Log "Python.org installation failed: $($_.Exception.Message)" }
-    if(Find-Python) { Log 'Detected existing Python after the Python.org install attempt; WinGet skipped.'; return }
-    Phase 'Trying WinGet for Python...'
-    try {
-        $winget=(Get-Command winget.exe -ErrorAction Stop).Source
-        $proc=Start-Process -FilePath $winget -ArgumentList @('install','--id','Python.Python.3.13','--exact','--silent','--accept-source-agreements','--accept-package-agreements') -Wait -PassThru -WindowStyle Hidden
-        if($proc.ExitCode -ne 0) { throw "WinGet exit code $($proc.ExitCode)" }
-        if(Find-Python) { return }
-        throw 'WinGet finished but Python was not found'
-    } catch { $errors += $_.Exception.Message }
-    throw ('Python could not be installed automatically: '+($errors -join ' | '))
+    if(Find-Python) { Log 'Python became available before install; skipping WinGet.'; return }
+    Phase 'Installing Python 3.13 via WinGet...'
+    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
+    if(-not $winget) { throw 'WinGet not found. Install Python 3.13 manually from https://www.python.org/downloads/ and retry.' }
+    & $winget install --id Python.Python.3.13 --exact --accept-source-agreements --accept-package-agreements 2>&1 | ForEach-Object { Log ([string]$_) }
+    if($LASTEXITCODE -ne 0) { throw "WinGet Python exit code $LASTEXITCODE. Install manually from https://www.python.org/downloads/" }
+    if(Find-Python) { return }
+    throw 'WinGet finished but Python was not found. Install manually from https://www.python.org/downloads/'
 }
 function Install-Dotnet {
-    Phase 'Installing .NET 8 SDK and Windows Desktop runtime...'
-    $target = Join-Path $rexLocal 'Runtime\dotnet'
-    $temp = Join-Path $rexLocal 'InstallCache'
-    New-Item -ItemType Directory -Path $temp -Force | Out-Null
-    New-Item -ItemType Directory -Path $target -Force | Out-Null
-    $installer = Join-Path $temp 'dotnet-install.ps1'
-    $errors=@()
-    try {
-        Download-Official 'https://dot.net/v1/dotnet-install.ps1' $installer
-        # The script is fetched only from Microsoft's documented HTTPS endpoint.
-        & $installer -Channel '8.0' -Architecture 'x64' -InstallDir $target -NoPath 2>&1 | ForEach-Object { Log ([string]$_) }
-        if (-not (Dotnet-Info (Join-Path $target 'dotnet.exe')).SDK) { throw 'SDK 8 was not installed' }
-        & $installer -Channel '8.0' -Runtime 'windowsdesktop' -Architecture 'x64' -InstallDir $target -NoPath 2>&1 | ForEach-Object { Log ([string]$_) }
-        $check=Dotnet-Info (Join-Path $target 'dotnet.exe')
-        if($check -and $check.SDK -and $check.Core -and $check.Desktop) { return }
-        throw 'Windows Desktop runtime 8 was not installed'
-    } catch { $errors += $_.Exception.Message; Log "Microsoft dotnet-install failed: $($_.Exception.Message)" }
-    Phase 'Trying WinGet for .NET 8...'
-    try {
-        $winget = (Get-Command winget.exe -ErrorAction Stop).Source
-        foreach($pkg in @('Microsoft.DotNet.SDK.8','Microsoft.DotNet.DesktopRuntime.8')) {
-            $proc=Start-Process -FilePath $winget -ArgumentList @('install','--id',$pkg,'--exact','--silent','--accept-source-agreements','--accept-package-agreements') -Wait -PassThru -WindowStyle Hidden
-            Log "WinGet $pkg exit code $($proc.ExitCode)"
-        }
-        $check=Find-Dotnet
-        if($check -and $check.SDK -and $check.Core -and $check.Desktop) { return }
-        throw 'WinGet finished but the required SDK/runtime are missing'
-    } catch { $errors += $_.Exception.Message }
-    throw ('.NET 8 could not be installed automatically: '+($errors -join ' | '))
+    Phase 'Installing .NET 8 SDK and Desktop runtime via WinGet...'
+    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
+    if(-not $winget) { throw 'WinGet not found. Install the .NET 8 SDK manually from https://dotnet.microsoft.com/download/dotnet/8.0 and retry.' }
+    foreach($pkg in @('Microsoft.DotNet.SDK.8','Microsoft.DotNet.DesktopRuntime.8')) {
+        & $winget install --id $pkg --exact --accept-source-agreements --accept-package-agreements 2>&1 | ForEach-Object { Log ([string]$_) }
+        Log "WinGet $pkg exit code $LASTEXITCODE"
+    }
+    $check = Find-Dotnet
+    if($check -and $check.SDK -and $check.Core -and $check.Desktop) { return }
+    throw 'WinGet finished but .NET 8 SDK/runtime are missing. Install manually from https://dotnet.microsoft.com/download/dotnet/8.0'
 }
 Save-State
 try {

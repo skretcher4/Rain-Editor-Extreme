@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 setlocal EnableExtensions
 set "ROOT=%~dp0"
 set "PROJ=%ROOT%ImGui\Rain_Editor_Xtreme.csproj"
@@ -12,6 +12,10 @@ set "OLD_EDITOR_BASE=Rain_Editor_EXT"
 set "OLD_EDITOR_BASE=%OLD_EDITOR_BASE%REME"
 set "OLD_EDITOR_IMAGE=%OLD_EDITOR_BASE%.exe"
 if not exist "%LOGDIR%" mkdir "%LOGDIR%"
+set "REX_BUILD_STATUS=%LOGDIR%\editor_build_progress.ini"
+>"%REX_BUILD_STATUS%" echo [Build]
+>>"%REX_BUILD_STATUS%" echo Percent=22
+>>"%REX_BUILD_STATUS%" echo Status=Checking editor prerequisites...
 rem No source installed = already compiled. Avoid invoking MSBuild against an intentionally
 rem source-free release. An incomplete installation with no executable must fail.
 set "REX_SOURCE_PRESENT="
@@ -46,15 +50,19 @@ if not errorlevel 1 (
 )
 
 rem Wait for the output apphost to actually become writable. A clean build where
-rem the target does not exist is considered unlocked immediately.
+rem the target does not exist is considered unlocked immediately. The rename
+rem probe avoids truncating the executable: a running image cannot be renamed.
 set "REX_UNLOCKED="
 for /L %%I in (1,1,30) do (
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TARGETEXE; if(-not (Test-Path -LiteralPath $p)){exit 0}; try{$s=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);$s.Close();exit 0}catch{exit 1}" >nul 2>nul
+  if not exist "%TARGETEXE%" set "REX_UNLOCKED=1"
+  if defined REX_UNLOCKED goto :rex_editor_unlocked
+  ren "%TARGETEXE%" rex_unlock_probe.tmp 2>nul
   if not errorlevel 1 (
+    ren "%OUT%\rex_unlock_probe.tmp" Rain_Editor_Xtreme.exe 2>nul
     set "REX_UNLOCKED=1"
     goto :rex_editor_unlocked
   )
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Sleep -Milliseconds 100" >nul 2>nul
+  ping -n 1 -w 100 127.0.0.1 >nul 2>nul
 )
 :rex_editor_unlocked
 if not defined REX_UNLOCKED (
@@ -78,14 +86,11 @@ set "RAINED_ICON_BLOB=86d03fcb19391fcc012d44d1813f065544e2988a"
 if not exist "%RAINED_ICON_DIR%" mkdir "%RAINED_ICON_DIR%"
 if not exist "%RAINED_ICON_ATLAS%" (
   echo [Rain Editor Xtreme] Fetching official Rained file-browser icon atlas...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $u='https://raw.githubusercontent.com/pkhead/rained/efae3c824ee8d8b68d6211ae5b0b4f2d90d2c797/assets/filebrowser-icons.png'; Invoke-WebRequest -UseBasicParsing $u -OutFile '%RAINED_ICON_ATLAS%'"
-  if errorlevel 1 (
-    >>"%LOG%" echo [Rain Editor Xtreme] ERROR: could not fetch official Rained filebrowser-icons.png.
-    echo [Rain Editor Xtreme] ERROR: could not fetch official Rained filebrowser-icons.png.
-    exit /b 16
-  )
+    echo [Rain Editor Xtreme] Download https://raw.githubusercontent.com/pkhead/rained/efae3c824ee8d8b68d6211ae5b0b4f2d90d2c797/assets/filebrowser-icons.png to %RAINED_ICON_ATLAS% and retry.
+  >>"%LOG%" echo [Rain Editor Xtreme] ERROR: missing official Rained filebrowser-icons.png.
+  exit /b 16
 )
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $p='%RAINED_ICON_ATLAS%'; $b=[IO.File]::ReadAllBytes($p); $h=[Text.Encoding]::ASCII.GetBytes(('blob '+$b.Length+[char]0)); $a=New-Object byte[] ($h.Length+$b.Length); [Array]::Copy($h,0,$a,0,$h.Length); [Array]::Copy($b,0,$a,$h.Length,$b.Length); $sha=[Security.Cryptography.SHA1]::Create(); try{$hex=([BitConverter]::ToString($sha.ComputeHash($a))).Replace('-','').ToLowerInvariant()} finally{$sha.Dispose()}; if($hex -ne '%RAINED_ICON_BLOB%'){throw ('Official Rained icon atlas Git blob mismatch: '+$hex)}"
+python -c "import hashlib,sys; b=open(sys.argv[1],'rb').read(); h=hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(); sys.exit(0 if h==sys.argv[2] else 1)" "%RAINED_ICON_ATLAS%" "%RAINED_ICON_BLOB%"
 if errorlevel 1 (
   >>"%LOG%" echo [Rain Editor Xtreme] ERROR: Rained filebrowser-icons.png did not match the official upstream Git blob.
   echo [Rain Editor Xtreme] ERROR: Rained filebrowser-icons.png did not match the official upstream Git blob.
@@ -98,13 +103,13 @@ set "TPK=%TPKDIR%\classdata.tpk"
 if not exist "%TPKDIR%" mkdir "%TPKDIR%"
 if not exist "%TPK%" (
   echo [Rain Editor Xtreme] Installing Unity type database required for packed Rain World Futile atlases...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $u='https://nightly.link/AssetRipper/Tpk/workflows/type_tree_tpk/master/lz4_file.zip'; $z=Join-Path $env:TEMP 'rve_classdata_lz4.zip'; $d=Join-Path $env:TEMP 'rve_classdata_lz4'; Remove-Item $z -Force -ErrorAction SilentlyContinue; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; Invoke-WebRequest -UseBasicParsing $u -OutFile $z; Expand-Archive -Path $z -DestinationPath $d -Force; $f=Get-ChildItem $d -Recurse -File -Filter '*.tpk' | Select-Object -First 1; if(-not $f){throw 'No .tpk file found in AssetRipper Tpk archive'}; Copy-Item $f.FullName '%TPK%' -Force"
-  if errorlevel 1 (
-    >>"%LOG%" echo [Rain Editor Xtreme] ERROR: could not install classdata.tpk.
-    echo [Rain Editor Xtreme] ERROR: could not install classdata.tpk.
-    exit /b 4
-  )
+    echo [Rain Editor Xtreme] Download https://nightly.link/AssetRipper/Tpk/workflows/type_tree_tpk/master/lz4_file.zip , extract classdata.tpk into %TPKDIR% and retry.
+  >>"%LOG%" echo [Rain Editor Xtreme] ERROR: missing classdata.tpk.
+  exit /b 4
 )
+>"%REX_BUILD_STATUS%" echo [Build]
+>>"%REX_BUILD_STATUS%" echo Percent=45
+>>"%REX_BUILD_STATUS%" echo Status=Compiling editor with .NET 8...
 >>"%LOG%" echo [Rain Editor Xtreme] Build started %DATE% %TIME%
 set "DOTNET_CLI_USE_MSBUILD_SERVER=0"
 set "MSBUILDDISABLENODEREUSE=1"
@@ -116,6 +121,9 @@ if not "%RC%"=="0" (
   exit /b %RC%
 )
 for %%F in ("%OUT%\%OLD_EDITOR_BASE%.exe" "%OUT%\%OLD_EDITOR_BASE%.dll" "%OUT%\%OLD_EDITOR_BASE%.pdb" "%OUT%\%OLD_EDITOR_BASE%.deps.json" "%OUT%\%OLD_EDITOR_BASE%.runtimeconfig.json") do if exist "%%~fF" del /f /q "%%~fF" >nul 2>nul
+>"%REX_BUILD_STATUS%" echo [Build]
+>>"%REX_BUILD_STATUS%" echo Percent=74
+>>"%REX_BUILD_STATUS%" echo Status=Validating compiled editor...
 rem The build must produce fresh .NET assemblies before deleting any editor code.
 if not exist "%OUT%\Rain_Editor_Xtreme.exe" (
     >>"%LOG%" echo [Rain Editor Xtreme] ERROR: editor apphost missing after build.
@@ -178,6 +186,9 @@ if exist "%ROOT%..\BuildReleasePayload.bat" (
   if errorlevel 1 >>"%LOG%" echo [Rain Editor Xtreme] Optional release staging unavailable; editor build valid.
 )
 
+>"%REX_BUILD_STATUS%" echo [Build]
+>>"%REX_BUILD_STATUS%" echo Percent=82
+>>"%REX_BUILD_STATUS%" echo Status=Cleaning source after successful build...
 rem Editor source is an install-time payload. ALWAYS remove it only after a verified
 rem successful complete build, even if a .git folder exists. Never purge after failure.
 for /r "%ROOT%Source" %%F in (*.cs) do del /f /q "%%F" >nul 2>nul
@@ -202,6 +213,9 @@ rem Do not touch the Exporter/authoring-core checkout: official rendering uses i
 if exist "%ROOT%..\REXStudioCore.exe" if exist "%ROOT%..\Source\Studio" rmdir /s /q "%ROOT%..\Source\Studio" >nul 2>nul
 if exist "%ROOT%..\Source" rmdir "%ROOT%..\Source" >nul 2>nul
 
+>"%REX_BUILD_STATUS%" echo [Build]
+>>"%REX_BUILD_STATUS%" echo Percent=84
+>>"%REX_BUILD_STATUS%" echo Status=Editor compilation and cleanup complete.
 echo [Rain Editor Xtreme] Build finished. Editor source and temporary artifacts removed.
 rem Full build details remain in %%LOCALAPPDATA%%\REX\Logs, outside this installation.
 rem Do not echo hundreds of diagnostic lines for a successful build.

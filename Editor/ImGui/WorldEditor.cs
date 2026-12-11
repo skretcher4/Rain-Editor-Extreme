@@ -126,11 +126,15 @@ internal static partial class Program
         public int ScavengerHoles;
 
         // World Editor hot-path caches. These are derived-only and never serialized.
-        // Geometry is immutable for the lifetime of a loaded world unless the world is reloaded,
-        // so connection/map helpers must never reread and reparse the same room TXT repeatedly.
+        // Connection/map helpers must not reread and reparse the same room TXT repeatedly, but
+        // the file can change under a loaded world (Open in Level Editor saves to the same path),
+        // so cache validity is keyed by path + file stamp and reprobed at low frequency.
         public ParsedGeometry GeometryCache;
         public string GeometryCacheSource = string.Empty;
         public int GeometryCacheLastUseFrame=int.MinValue;
+        public long GeometryFileStampTicks;
+        public long GeometryFileStampLength=-1;
+        public long GeometryStampNextProbeTicks;
         public bool ConnectionShortcutMetadataReady;
         public bool GeometrySourceMissing;
 
@@ -1290,11 +1294,43 @@ internal static partial class Program
         return new ParsedGeometry{Width=width,Height=height,Cells=cells};
     }
 
+    private static bool WorldTryRoomGeometryStamp(string path,out long ticks,out long length)
+    {
+        ticks=0;length=-1;
+        try{var fi=new FileInfo(path);if(!fi.Exists)return false;ticks=fi.LastWriteTimeUtc.Ticks;length=fi.Length;return true;}catch{return false;}
+    }
+
+    // Open-in-Level-Editor edits rewrite the room TXT at the same path while this world stays
+    // loaded. The parsed-geometry cache is keyed by source path, so without a file-stamp probe
+    // it (and the derived exit list / preview bitmap) would serve the pre-edit room forever.
+    // Probe at most once per second per room; on change, drop the derived caches so the next
+    // load/preview reparses and overwrites them instead of hitting the stale entries.
+    private static void WorldProbeRoomGeometryStamp(WorldRoom room)
+    {
+        if(room==null||string.IsNullOrWhiteSpace(room.RoomTxtPath))return;
+        long now=DateTime.UtcNow.Ticks;
+        if(room.GeometryStampNextProbeTicks>now)return;
+        room.GeometryStampNextProbeTicks=now+TimeSpan.FromSeconds(1).Ticks;
+        if(!WorldTryRoomGeometryStamp(room.RoomTxtPath,out long ticks,out long length))return;
+        bool seen=room.GeometryFileStampTicks!=0;
+        bool changed=room.GeometryFileStampTicks!=ticks||room.GeometryFileStampLength!=length;
+        room.GeometryFileStampTicks=ticks;room.GeometryFileStampLength=length;
+        if(seen&&changed)
+        {
+            room.GeometryPreviewCacheKey=string.Empty;room.ConnectionShortcutMetadataReady=false;
+            room.WaterMaskCache=null;room.WaterMaskCacheWidth=room.WaterMaskCacheHeight=0;
+            room.AirPocketVisualCache=null;room.AirPocketVisualCachePath=string.Empty;room.AirPocketVisualCacheStamp=long.MinValue;
+        }
+    }
+
     private static ParsedGeometry WorldLoadRoomGeometry(WorldRoom room)
     {
         if(room==null||string.IsNullOrWhiteSpace(room.RoomTxtPath))throw new InvalidDataException("room TXT path is empty");
         string geometrySource;
         try{geometrySource=Path.GetFullPath(room.RoomTxtPath);}catch{geometrySource=room.RoomTxtPath;}
+        WorldTryRoomGeometryStamp(room.RoomTxtPath,out long stampTicks,out long stampLength);
+        geometrySource+="|"+stampTicks.ToString(CultureInfo.InvariantCulture)+"|"+stampLength.ToString(CultureInfo.InvariantCulture);
+        room.GeometryFileStampTicks=stampTicks;room.GeometryFileStampLength=stampLength;
         if(room.GeometryCache!=null&&room.GeometryCacheSource.Equals(geometrySource,StringComparison.OrdinalIgnoreCase)){room.GeometryCacheLastUseFrame=worldUiFrameSerial;return room.GeometryCache;}
         // Geometry metadata lives entirely in the first 12 lines in both authoring and runtime
         // formats. Reading a multi-megabyte room to EOF for every World Editor card made project
@@ -1911,7 +1947,7 @@ internal static partial class Program
                 // In Project Mode the .RE embedded authoring TXT is authoritative for editor
                 // metadata. Runtime room TXT is still useful as game output, but must not replace
                 // the source used for geometry/shortcut/den inspection after a project reload.
-                if(currentProject!=null&&ProjectTryGetRoomSourceExisting(r.Name,out string projectRoomSource))
+                if(currentProject!=null&&ProjectTryGetRoomSource(r.Name,out string projectRoomSource))
                     r.RoomTxtPath=projectRoomSource;
             }
             // If the selected world file is a detached copy, probe once for an exact room TXT and
@@ -1931,7 +1967,7 @@ internal static partial class Program
                 // In Project Mode the .RE embedded authoring TXT is authoritative for editor
                 // metadata. Runtime room TXT is still useful as game output, but must not replace
                 // the source used for geometry/shortcut/den inspection after a project reload.
-                if(currentProject!=null&&ProjectTryGetRoomSourceExisting(r.Name,out string projectRoomSource))
+                if(currentProject!=null&&ProjectTryGetRoomSource(r.Name,out string projectRoomSource))
                     r.RoomTxtPath=projectRoomSource;
             }
                 }
@@ -2219,6 +2255,7 @@ internal static partial class Program
     private static ImageGpu WorldGetGeometryPreview(WorldRoom room)
     {
         if(room==null)return null;
+        WorldProbeRoomGeometryStamp(room);
         if(!string.IsNullOrWhiteSpace(room.GeometryPreviewCacheKey)&&
            worldGeometryPreviewCache.TryGetValue(room.GeometryPreviewCacheKey,out var hotCached))return hotCached;
         if(room.GeometrySourceMissing)return null;
@@ -2236,7 +2273,7 @@ internal static partial class Program
         SetCrashPhase("WorldDraw:GeometryPreviewSettings:"+(room.Name??string.Empty));
         WorldRefreshRoomVisualSettingsCache(room);
         string waterSettings=room.VisualSettingsCachePath;long waterStamp=room.VisualSettingsCacheStamp;
-        string geometryCacheKey=room.RoomTxtPath+"|water="+waterSettings+"|"+waterStamp.ToString(CultureInfo.InvariantCulture)+"|timeline="+WorldVisualTimeline();
+        string geometryCacheKey=room.RoomTxtPath+"|room="+room.GeometryFileStampTicks.ToString(CultureInfo.InvariantCulture)+":"+room.GeometryFileStampLength.ToString(CultureInfo.InvariantCulture)+"|water="+waterSettings+"|"+waterStamp.ToString(CultureInfo.InvariantCulture)+"|timeline="+WorldVisualTimeline();
         if(worldGeometryPreviewCache.TryGetValue(geometryCacheKey,out var cached))
         {
             room.GeometryPreviewCacheKey=geometryCacheKey;return cached;
@@ -2560,7 +2597,9 @@ internal static partial class Program
 
     private static void WorldEnsureConnectionShortcutMetadata(WorldRoom room)
     {
-        if(room==null||room.ConnectionShortcutMetadataReady)return;
+        if(room==null)return;
+        WorldProbeRoomGeometryStamp(room);
+        if(room.ConnectionShortcutMetadataReady)return;
         if(string.IsNullOrWhiteSpace(room.RoomTxtPath)||!File.Exists(room.RoomTxtPath))
         {
             room.GeometrySourceMissing=true;room.ConnectionShortcutMetadataReady=true;
@@ -3252,7 +3291,7 @@ internal static partial class Program
         ImGui.EndPopup();
     }
 
-    private static void WorldDeleteRoom(int index)
+    private static void WorldDeleteRoom(int index,bool hardDelete=false)
     {
         if(index<0||index>=worldRooms.Count)return;
         WorldRoom room=worldRooms[index];string name=room.Name;
@@ -3296,14 +3335,23 @@ internal static partial class Program
         WorldMapForgetDeletedRoom(name);
         if(currentProject!=null&&currentProject.Kind==RexProjectKind.World)
         {
-            try{ProjectDeleteRoomEverywhere(currentProject,name,true);}
+            try
+            {
+                // Plain delete only forgets the room in the project manifest (its files stay
+                // on disk; the staged row removal lands on Save World). Shift+Delete is the
+                // hard delete: room files everywhere, rows in every region, project synced now.
+                if(hardDelete)ProjectDeleteRoomEverywhere(currentProject,name,true);
+                else{ProjectClearRoomManifestData(currentProject,name);ProjectWriteRe(currentProject);}
+            }
             catch(Exception ex){Log($"PROJECT Delete Room cleanup failed {name}: {ex}");}
         }
         worldSelectedRoom=worldRooms.Count==0?-1:Math.Clamp(index,0,worldRooms.Count-1);
         WorldMarkLayoutDirty();worldDirtyMap=true;worldDirtyMapImage=true;WorldMapMarkPackedContentDirty();WorldMapRefreshConnectionsFromTopology();
         WorldCancelConnectionEdit();WorldCancelConditionalTargetPick("");
         worldStatus=currentProject!=null
-            ? $"Deleted room {name} and its project data. Ctrl+Z restores the complete room; Ctrl+R deletes it again."
+            ? (hardDelete
+                ? $"Deleted room {name} and its files everywhere. Ctrl+Z restores the complete room; Ctrl+R deletes it again."
+                : $"Deleted room {name}. Shift+Delete removes its files everywhere. Ctrl+Z restores it; Ctrl+R deletes it again.")
             : $"Deleted room {name}. Ctrl+Z restores it; Ctrl+R redoes the delete. Save World removes it from the world file.";
     }
 
@@ -3440,7 +3488,7 @@ internal static partial class Program
             if(RexImGui.MenuItem("Open Rendered Preview in Level Editor",null,false,canRenderedLevel))WorldOpenRenderedPreviewInLevelEditor(room);
             if(!canRenderedLevel&&ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))RexImGui.SetTooltip("No existing encoded rendered camera PNGs were found for this room.");
             if(RexImGui.MenuItem("Rename Room")){WorldOpenRenameRoom(index);ImGui.EndPopup();return;}
-            if(RexImGui.MenuItem("Delete room")){WorldDeleteRoom(index);ImGui.EndPopup();return;}
+            if(RexImGui.MenuItem("Delete room")){WorldDeleteRoom(index,ImGui.GetIO().KeyShift);ImGui.EndPopup();return;}
             if(RexImGui.BeginMenu("Layer"))
             {
                 for(int li=1;li<=worldLayoutLayerCount;li++)

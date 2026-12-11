@@ -29,6 +29,32 @@ internal static partial class Program
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+    [DllImport("SDL2",CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_CreateSystemCursor(int type);
+    [DllImport("SDL2",CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_SetCursor(IntPtr cursor);
+    private static ImGuiMouseCursor lastAppliedMouseCursor=(ImGuiMouseCursor)(-1);
+    private static readonly System.Collections.Generic.Dictionary<ImGuiMouseCursor,IntPtr> sdlCursorCache=new();
+
+    // Veldrid.ImGui's renderer never applies ImGui's desired mouse cursor to the OS window, so
+    // every SetMouseCursor call in the UI (button Hand, resize handles, text input) was a visual
+    // no-op. Apply changes ourselves through SDL, one cached system cursor per kind.
+    private static void ApplyImGuiMouseCursor()
+    {
+        try{
+            if(window==null||!window.Exists)return;
+            ImGuiMouseCursor cursor=ImGui.GetMouseCursor();if(cursor==lastAppliedMouseCursor)return;
+            if(!sdlCursorCache.TryGetValue(cursor,out IntPtr handle)){
+                int sdlType=cursor switch{
+                    ImGuiMouseCursor.TextInput=>1,
+                    ImGuiMouseCursor.ResizeNWSE=>5,ImGuiMouseCursor.ResizeNESW=>6,
+                    ImGuiMouseCursor.ResizeEW=>7,ImGuiMouseCursor.ResizeNS=>8,
+                    ImGuiMouseCursor.ResizeAll=>9,ImGuiMouseCursor.NotAllowed=>10,
+                    ImGuiMouseCursor.Hand=>11,_=>0};
+                handle=SDL_CreateSystemCursor(sdlType);sdlCursorCache[cursor]=handle;
+            }
+            if(handle!=IntPtr.Zero)SDL_SetCursor(handle);
+            lastAppliedMouseCursor=cursor;
+        }catch{}
+    }
     private static readonly IntPtr HWND_TOPMOST=new IntPtr(-1),HWND_NOTOPMOST=new IntPtr(-2);
     private const int SW_RESTORE=9;
     private const uint SWP_NOSIZE=0x0001,SWP_NOMOVE=0x0002,SWP_SHOWWINDOW=0x0040;
@@ -952,6 +978,7 @@ internal static partial class Program
                 SetCrashPhase("DrawUi");try{DrawUi();}
                 finally{if(rainWorldFontPushed)ImGui.PopFont();}
                 double m4=RuntimePerformanceLog.ElapsedMs(t4);
+                ApplyImGuiMouseCursor();
                 SetCrashPhase("GPU submit/present");long t5=Stopwatch.GetTimestamp();cl.Begin();cl.SetFramebuffer(gd.MainSwapchain.Framebuffer);cl.ClearColorTarget(0,new RgbaFloat(.11f,.11f,.13f,1));renderer.Render(gd,cl);cl.End();gd.SubmitCommands(cl);SetCrashPhase("SwapBuffers");gd.SwapBuffers(gd.MainSwapchain);SetCrashPhase("RetiredPreviewGpu");WorldFlushRetiredPreviewGpu();WorldProcessPendingRenderedReloadMemoryTrim();TrimTransientImageGpuCache();ProcessEditorMemoryPressure(runtimeActive);double m5=RuntimePerformanceLog.ElapsedMs(t5);
                 if(!startupLoadingClosed){SetStartupLoading("Editor ready",100);CloseStartupLoading();startupLoadingClosed=true;RaiseEditorToForeground();foregroundRaiseAt=sw.Elapsed.TotalSeconds+0.12;StartRuntimeShaderPrewarm();}
                 if(foregroundRaiseAt>0&&sw.Elapsed.TotalSeconds>=foregroundRaiseAt){foregroundRaiseAt=-1;RaiseEditorToForeground();}
