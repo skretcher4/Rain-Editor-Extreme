@@ -1228,16 +1228,19 @@ static void prependEditorToolPath(const WCHAR* exe,BOOL setDotnetRoot){
     if(setDotnetRoot)SetEnvironmentVariableW(L"DOTNET_ROOT",directory);
 }
 static void showEditorDependencySummary(){
-    WCHAR py[256],pyst[128],net[256],netst[128],desktop[128],message[1250];
+    WCHAR py[256],pyst[128],net[256],netst[128],desktop[128],git[256],gitst[128],message[1250];
     GetPrivateProfileStringW(L"Dependencies",L"PythonVersion",L"?",py,256,g_editorDependencyResult);
     GetPrivateProfileStringW(L"Dependencies",L"PythonState",L"?",pyst,128,g_editorDependencyResult);
     GetPrivateProfileStringW(L"Dependencies",L"DotnetVersion",L"?",net,256,g_editorDependencyResult);
     GetPrivateProfileStringW(L"Dependencies",L"DotnetState",L"?",netst,128,g_editorDependencyResult);
     GetPrivateProfileStringW(L"Dependencies",L"DesktopState",L"?",desktop,128,g_editorDependencyResult);
+    GetPrivateProfileStringW(L"Dependencies",L"GitVersion",L"?",git,256,g_editorDependencyResult);
+    GetPrivateProfileStringW(L"Dependencies",L"GitState",L"?",gitst,128,g_editorDependencyResult);
     wcpy(message,L"Dependency verification completed.\r\n\r\nPython: ",1250);wcat(message,py,1250);
     wcat(message,L" (",1250);wcat(message,pyst,1250);wcat(message,L")\r\n.NET 8 SDK: ",1250);
     wcat(message,net,1250);wcat(message,L" (",1250);wcat(message,netst,1250);
     wcat(message,L")\r\n.NET 8 Windows Desktop runtime: ",1250);wcat(message,desktop,1250);
+    wcat(message,L"\r\nGit: ",1250);wcat(message,git,1250);wcat(message,L" (",1250);wcat(message,gitst,1250);wcat(message,L")",1250);
     wcat(message,g_editorNeedsBuild?L"\r\n\r\nEditor source detected: full rebuild will begin now.":L"\r\n\r\nEditor is already compiled: starting normally.",1250);
     MessageBoxW(g_main,message,L"REX Studio - Dependencies",MB_OK|MB_ICONINFORMATION);
 }
