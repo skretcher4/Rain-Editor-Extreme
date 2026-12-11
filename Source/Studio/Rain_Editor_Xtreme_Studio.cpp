@@ -690,12 +690,20 @@ static BOOL writeReleaseUpdaterScript(WCHAR* outPath,int cap){
     joinPath(outPath,cap,g_updaterRoot,L"REX_release_updater.ps1");
     static const WCHAR* body=
         L"param(\r\n"
-        L"    [Parameter(Mandatory=$true)][ValidateSet('Check','Download')][string]$Mode,\r\n"
-        L"    [Parameter(Mandatory=$true)][string]$RepoUrl,\r\n"
+        L"    [Parameter(Mandatory=$true)][ValidateSet('Check','Download','Apply')][string]$Mode,\r\n"
+        L"    [string]$RepoUrl = '',\r\n"
         L"    [string]$GitPath = '',\r\n"
         L"    [string]$ExpectedTag = '',\r\n"
         L"    [string]$ExpectedAsset = '',\r\n"
-        L"    [string]$StagePath = ''\r\n"
+        L"    [string]$StagePath = '',\r\n"
+        L"    [int]$ParentPid = 0,\r\n"
+        L"    [string]$Payload = '',\r\n"
+        L"    [string]$Install = '',\r\n"
+        L"    [string]$Stage = '',\r\n"
+        L"    [string]$Release = '',\r\n"
+        L"    [string]$ReleaseFile = '',\r\n"
+        L"    [string]$ErrorFile = '',\r\n"
+        L"    [string]$SelfExe = ''\r\n"
         L")\r\n"
         L"$ErrorActionPreference = 'Stop'\r\n"
         L"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\r\n"
@@ -799,6 +807,48 @@ static BOOL writeReleaseUpdaterScript(WCHAR* outPath,int cap){
         L"    throw \"Release '$($Release.tag_name)' has multiple ZIP assets. Name the updater ZIP with a REX/Rain_Editor_Xtreme prefix.\"\r\n"
         L"}\r\n"
         L"\r\n"
+        L"if ($Mode -eq 'Apply') {\r\n"
+        L"    Write-Host 'Applying REX update, please wait...'\r\n"
+        L"    if ($ParentPid -gt 0) {\r\n"
+        L"        $deadline = (Get-Date).AddSeconds(60)\r\n"
+        L"        while ((Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 250 }\r\n"
+        L"    }\r\n"
+        L"    $coreOk = Test-Path (Join-Path $Payload 'REXStudioCore.exe')\r\n"
+        L"    $editorOk = Test-Path (Join-Path $Payload 'Editor\\bin-imgui\\Rain_Editor_Xtreme.exe')\r\n"
+        L"    if (-not $coreOk -or -not $editorOk) {\r\n"
+        L"        'Release payload is invalid: prebuilt StudioCore or Editor binary is missing.' | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
+        L"        if (Test-Path $SelfExe) { Start-Process $SelfExe }\r\n"
+        L"        exit 2\r\n"
+        L"    }\r\n"
+        L"    Stop-Process -Name Rain_Editor_Xtreme -Force -ErrorAction SilentlyContinue\r\n"
+        L"    Stop-Process -Name REXStudioCore -Force -ErrorAction SilentlyContinue\r\n"
+        L"    Write-Host 'Copying new files...'\r\n"
+        L"    & robocopy $Payload $Install /E /IS /IT /R:3 /W:1 /COPY:DAT /DCOPY:DAT /NFL /NDL /NJH /NJS /NP /XF settings.ini .gitignore .gitattributes /XD .git | Out-Null\r\n"
+        L"    $rc = $LASTEXITCODE\r\n"
+        L"    if ($rc -ge 8) {\r\n"
+        L"        \"Release apply failed while replacing files. Robocopy exit code: $rc\" | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
+        L"        if (Test-Path $SelfExe) { Start-Process $SelfExe }\r\n"
+        L"        exit $rc\r\n"
+        L"    }\r\n"
+        L"    $installCore = Join-Path $Install 'REXStudioCore.exe'\r\n"
+        L"    if (-not (Test-Path $installCore)) {\r\n"
+        L"        'Release files were copied, but installed REXStudioCore.exe is missing.' | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
+        L"        if (Test-Path $SelfExe) { Start-Process $SelfExe }\r\n"
+        L"        exit 3\r\n"
+        L"    }\r\n"
+        L"    if ($SelfExe -ne $installCore) {\r\n"
+        L"        try { Copy-Item -LiteralPath $installCore -Destination $SelfExe -Force -ErrorAction Stop } catch {\r\n"
+        L"            'Release files were copied, but Windows could not replace the current Studio executable.' | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
+        L"            if (Test-Path $SelfExe) { Start-Process $SelfExe }\r\n"
+        L"            exit 3\r\n"
+        L"        }\r\n"
+        L"    }\r\n"
+        L"    $Release | Out-File -LiteralPath $ReleaseFile -Encoding ascii\r\n"
+        L"    Remove-Item -LiteralPath $ErrorFile -ErrorAction SilentlyContinue\r\n"
+        L"    if (Test-Path $SelfExe) { Start-Process $SelfExe; Start-Sleep -Milliseconds 500; Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue; exit 0 }\r\n"
+        L"    ('Release was applied, but the Studio executable path no longer exists: ' + $SelfExe) | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
+        L"    exit 4\r\n"
+        L"}\r\n"
         L"$repoInfo = Parse-Repo $RepoUrl\r\n"
         L"$resolved = Resolve-Release $repoInfo.Owner $repoInfo.Repo $ExpectedTag $GitPath\r\n"
         L"$release = $resolved.Release\r\n"
@@ -937,17 +987,16 @@ static BOOL writeUpdaterApplyBatch(WCHAR* outBatch,int cap){
     DeleteFileW(outBatch);return writeSmallTextFile(outBatch,body);
 }
 static BOOL launchUpdaterApplyBatch(WCHAR* outLaunchError,int cap){
-    if(outLaunchError&&cap>0)outLaunchError[0]=0;g_updaterApplyWin32Error=0;WCHAR batch[MAX_PATHX];if(!writeUpdaterApplyBatch(batch,MAX_PATHX)){g_updaterApplyWin32Error=GetLastError();if(outLaunchError&&cap>0)wcpy(outLaunchError,L"Could not create the temporary Release apply BAT.",cap);return FALSE;}
-    WCHAR pid[32];intToW((int)GetCurrentProcessId(),pid,32);WCHAR args[8192];args[0]=0;wcat(args,pid,8192);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterPayload);wcat(args,L" ",8192);quoteArg(args,8192,g_appDir);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterStage);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterRemoteCommit);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterCommitFile);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterApplyErrorFile);wcat(args,L" ",8192);quoteArg(args,8192,g_selfExe);
-    HINSTANCE sh=ShellExecuteW(0,L"open",batch,args,g_updaterRoot,SW_SHOW);if((ULONG_PTR)sh>32)return TRUE;
-    WCHAR comspec[MAX_PATHX];DWORD got=GetEnvironmentVariableW(L"ComSpec",comspec,MAX_PATHX);if(!got||got>=MAX_PATHX)wcpy(comspec,L"C:\\Windows\\System32\\cmd.exe",MAX_PATHX);WCHAR cmd[8192];wcpy(cmd,L"\"",8192);wcat(cmd,comspec,8192);wcat(cmd,L"\" /D /S /C \"\"",8192);wcat(cmd,batch,8192);wcat(cmd,L"\" ",8192);wcat(cmd,args,8192);wcat(cmd,L"\"",8192);
-    STARTUPINFOW si;memset(&si,0,sizeof(si));si.cb=sizeof(si);PROCESS_INFORMATION pi;memset(&pi,0,sizeof(pi));if(CreateProcessW(comspec,cmd,0,0,FALSE,CREATE_NO_WINDOW,0,g_updaterRoot,&si,&pi)){if(pi.hThread)CloseHandle(pi.hThread);if(pi.hProcess)CloseHandle(pi.hProcess);return TRUE;}
-    g_updaterApplyWin32Error=GetLastError();WCHAR code[32];intToW((int)g_updaterApplyWin32Error,code,32);if(outLaunchError&&cap>0){wcpy(outLaunchError,L"Windows could not launch the Release apply BAT. Win32 error ",cap);wcat(outLaunchError,code,cap);wcat(outLaunchError,L".",cap);}return FALSE;
+    if(outLaunchError&&cap>0)outLaunchError[0]=0;g_updaterApplyWin32Error=0;WCHAR script[MAX_PATHX];if(!writeReleaseUpdaterScript(script,MAX_PATHX)){g_updaterApplyWin32Error=GetLastError();if(outLaunchError&&cap>0)wcpy(outLaunchError,L"Could not create the temporary Release apply script.",cap);return FALSE;}
+    WCHAR ps[MAX_PATHX];if(!locatePowerShell(ps,MAX_PATHX)){if(outLaunchError&&cap>0)wcpy(outLaunchError,L"PowerShell was not found for the Release apply script.",cap);return FALSE;}
+    WCHAR pid[32];intToW((int)GetCurrentProcessId(),pid,32);WCHAR cmd[16384];cmd[0]=0;wcpy(cmd,L"\"",16384);wcat(cmd,ps,16384);wcat(cmd,L"\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"",16384);wcat(cmd,script,16384);wcat(cmd,L"\" -Mode Apply -ParentPid ",16384);wcat(cmd,pid,16384);wcat(cmd,L" -Payload \"",16384);wcat(cmd,g_updaterPayload,16384);wcat(cmd,L"\" -Install \"",16384);wcat(cmd,g_appDir,16384);wcat(cmd,L"\" -Stage \"",16384);wcat(cmd,g_updaterStage,16384);wcat(cmd,L"\" -Release \"",16384);wcat(cmd,g_updaterRemoteCommit,16384);wcat(cmd,L"\" -ReleaseFile \"",16384);wcat(cmd,g_updaterCommitFile,16384);wcat(cmd,L"\" -ErrorFile \"",16384);wcat(cmd,g_updaterApplyErrorFile,16384);wcat(cmd,L"\" -SelfExe \"",16384);wcat(cmd,g_selfExe,16384);wcat(cmd,L"\"",16384);
+    STARTUPINFOW si;memset(&si,0,sizeof(si));si.cb=sizeof(si);PROCESS_INFORMATION pi;memset(&pi,0,sizeof(pi));if(CreateProcessW(ps,cmd,0,0,FALSE,0,0,g_updaterRoot,&si,&pi)){if(pi.hThread)CloseHandle(pi.hThread);if(pi.hProcess)CloseHandle(pi.hProcess);return TRUE;}
+    g_updaterApplyWin32Error=GetLastError();WCHAR code[32];intToW((int)g_updaterApplyWin32Error,code,32);if(outLaunchError&&cap>0){wcpy(outLaunchError,L"Windows could not launch the Release apply script. Win32 error ",cap);wcat(outLaunchError,code,cap);wcat(outLaunchError,L".",cap);}return FALSE;
 }
 static void finishUpdaterDownload(DWORD ec){
     if(g_updaterDownloadProcess){CloseHandle(g_updaterDownloadProcess);g_updaterDownloadProcess=0;}if(g_main)KillTimer(g_main,89);if(ec!=0){updaterSetError(L"The GitHub Release asset download failed. See github_release_download.log.");writeStartup("updater_release_download_failed");return;}
     g_updaterProgress=84;wcpy(g_updaterStatus,L"Validating Release runtime package...",256);if(g_main)InvalidateRect(g_main,0,FALSE);if(!resolveUpdaterPayload()){updaterSetError(L"The Release ZIP must contain prebuilt REXStudioCore.exe and Editor\\bin-imgui\\Rain_Editor_Xtreme.exe. Source/build files are not required.");writeStartup("updater_release_payload_invalid");return;}
-    g_updaterProgress=94;wcpy(g_updaterStatus,L"Preparing binary update...",256);if(g_main)InvalidateRect(g_main,0,FALSE);WCHAR launchErr[512];BOOL applyLaunched=launchUpdaterApplyBatch(launchErr,512);if(!applyLaunched){if(!launchErr[0])wcpy(launchErr,L"Windows could not launch the Release apply BAT.",512);writeSmallTextFile(g_updaterApplyErrorFile,launchErr);writeStartup("updater_release_apply_deferred_error");}else writeStartup("updater_release_apply_started");g_updaterProgress=100;wcpy(g_updaterStatus,L"Release staged. Restarting Studio...",256);if(g_main){InvalidateRect(g_main,0,FALSE);SetTimer(g_main,90,350,0);}
+    g_updaterProgress=94;wcpy(g_updaterStatus,L"Preparing binary update...",256);if(g_main)InvalidateRect(g_main,0,FALSE);WCHAR launchErr[512];BOOL applyLaunched=launchUpdaterApplyBatch(launchErr,512);if(!applyLaunched){if(!launchErr[0])wcpy(launchErr,L"Windows could not launch the Release apply script.",512);writeSmallTextFile(g_updaterApplyErrorFile,launchErr);writeStartup("updater_release_apply_deferred_error");}else writeStartup("updater_release_apply_started");g_updaterProgress=100;wcpy(g_updaterStatus,L"Release staged. Restarting Studio...",256);if(g_main){InvalidateRect(g_main,0,FALSE);SetTimer(g_main,90,350,0);}
 }
 static void pollUpdaterDownload(){
     if(!g_updaterDownloadProcess)return;DWORD ec=STILL_ACTIVE;if(!GetExitCodeProcess(g_updaterDownloadProcess,&ec)){finishUpdaterDownload(1);return;}if(ec==STILL_ACTIVE){if(g_updaterProgress<72)g_updaterProgress+=2;if(g_main)InvalidateRect(g_main,0,FALSE);return;}finishUpdaterDownload(ec);
