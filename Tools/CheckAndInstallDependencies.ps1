@@ -15,7 +15,7 @@ if (-not $LogPath) { $LogPath = Join-Path $rexLocal 'Logs\dependencies_setup.log
 $dir = Split-Path -Parent $ResultPath
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $LogPath) -Force | Out-Null
-$ini = [ordered]@{ Status = 'Checking dependencies'; Outcome = 'RUNNING'; PythonState = 'Checking'; PythonVersion=''; PythonExe=''; DotnetState = 'Checking'; DotnetVersion=''; DotnetExe=''; DesktopState='Checking'; Details='' }
+$ini = [ordered]@{ Status = 'Checking dependencies'; Outcome = 'RUNNING'; PythonState = 'Checking'; PythonVersion=''; PythonExe=''; DotnetState = 'Checking'; DotnetVersion=''; DotnetExe=''; DesktopState='Checking'; GitState = 'Checking'; GitVersion=''; Details='' }
 function Save-State {
     $rows = @('[Dependencies]')
     foreach ($k in $ini.Keys) {
@@ -251,11 +251,42 @@ function Install-Dotnet {
     if($check -and $check.SDK -and $check.Core -and $check.Desktop) { return }
     throw 'WinGet finished but .NET 8 SDK/runtime are missing. Install manually from https://dotnet.microsoft.com/download/dotnet/8.0'
 }
+function Find-Git {
+    $candidates = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($p in @(Path-Candidates @('git.exe'))) { $candidates.Add($p) }
+    $candidates.Add((Join-Path $env:ProgramFiles 'Git\cmd\git.exe'))
+    if (${env:ProgramFiles(x86)}) { $candidates.Add((Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe')) }
+    $candidates.Add((Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd\git.exe'))
+    $seen = @{}
+    foreach ($exe in $candidates) {
+        if (-not $exe -or $seen.ContainsKey($exe.ToLowerInvariant())) { continue }
+        $seen[$exe.ToLowerInvariant()] = $true
+        if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { continue }
+        try {
+            $out = @(& $exe --version 2>$null)
+            if ($LASTEXITCODE -eq 0 -and $out.Count -gt 0 -and ([string]$out[0]) -match 'git version ([0-9]+(?:\.[0-9]+)+)') { return @{ Exe=$exe; Version=$Matches[1] } }
+        } catch { }
+    }
+    return $null
+}
+function Install-Git {
+    if(Find-Git) { Log 'Git became available before install; skipping WinGet.'; return }
+    Phase 'Installing Git via WinGet...'
+    $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
+    if(-not $winget) { throw 'WinGet not found. Install Git manually from https://git-scm.com/download/win and retry.' }
+    & $winget install --id Git.Git --exact --accept-source-agreements --accept-package-agreements 2>&1 | ForEach-Object { Log ([string]$_) }
+    if($LASTEXITCODE -ne 0) { throw "WinGet Git exit code $LASTEXITCODE. Install manually from https://git-scm.com/download/win" }
+    if(Find-Git) { return }
+    throw 'WinGet finished but Git was not found. Install manually from https://git-scm.com/download/win'
+}
 Save-State
 try {
     Phase 'Checking installed Python and .NET versions...'
     $python=Find-Python
     $dotnet=Find-Dotnet
+    $git=Find-Git
+    $ini.GitState=if($git){'PRESENT'}else{'MISSING'}
+    $ini.GitVersion=if($git){$git.Version}else{''}
     $ini.PythonState=if($python){'PRESENT'}else{'MISSING'}
     $ini.PythonVersion=if($python){$python.Version}else{''}
     $ini.DotnetState=if($dotnet -and $dotnet.SDK){'PRESENT'}else{'MISSING'}
@@ -263,17 +294,18 @@ try {
     $ini.DesktopState=if($dotnet -and $dotnet.Core -and $dotnet.Desktop){'PRESENT'}else{'MISSING'}
     Save-State
     if($SimulateMissing) {
-        $ini.PythonState='SIMULATED MISSING'; $ini.DotnetState='SIMULATED MISSING'; $ini.DesktopState='SIMULATED MISSING'
+        $ini.PythonState='SIMULATED MISSING'; $ini.DotnetState='SIMULATED MISSING'; $ini.DesktopState='SIMULATED MISSING'; $ini.GitState='SIMULATED MISSING'
         $ini.Details='Dry run only - no installation attempted'
         $ini.Status='Simulation complete'; $ini.Outcome='DRY_RUN'; Save-State
-        Log 'Simulation: missing both dependencies; nothing downloaded or installed.'
+        Log 'Simulation: missing all dependencies; nothing downloaded or installed.'
         exit 0
     }
-    $installedPython=$false; $installedDotnet=$false
+    $installedPython=$false; $installedDotnet=$false; $installedGit=$false
     if(-not $python -and -not $CheckOnly) { Install-Python; $installedPython=$true; $python=Find-Python }
     if((-not $dotnet -or -not ($dotnet.SDK -and $dotnet.Core -and $dotnet.Desktop)) -and -not $CheckOnly) {
         Install-Dotnet; $installedDotnet=$true; $dotnet=Find-Dotnet
     }
+    if(-not $git -and -not $CheckOnly) { Install-Git; $installedGit=$true; $git=Find-Git }
     if($python) {
         $ini.PythonState=if($installedPython){'INSTALLED'}else{'PRESENT'}
         $ini.PythonVersion=$python.Version
@@ -285,15 +317,19 @@ try {
         $ini.DotnetExe=$dotnet.Exe
         $ini.DesktopState=if($dotnet.Desktop -and $dotnet.Core){'PRESENT'}else{'MISSING RUNTIME 8'}
     }else{ $ini.DotnetState='MISSING'; $ini.DesktopState='MISSING' }
+    if($git) {
+        $ini.GitState=if($installedGit){'INSTALLED'}else{'PRESENT'}
+        $ini.GitVersion=$git.Version
+    } else { $ini.GitState='MISSING' }
     if($CheckOnly) {
         $ini.Outcome='CHECK_ONLY'; $ini.Status='Dependency check complete'
         $ini.Details='No installs were performed'
     } else {
-        if(-not $python -or -not $dotnet -or -not($dotnet.SDK -and $dotnet.Core -and $dotnet.Desktop)) { throw 'Required dependencies are still missing after setup' }
+        if(-not $python -or -not $dotnet -or -not($dotnet.SDK -and $dotnet.Core -and $dotnet.Desktop) -or -not $git) { throw 'Required dependencies are still missing after setup' }
         $ini.Outcome='OK'; $ini.Status='Dependencies ready'; $ini.Details='Verified executable versions before continuing to build'
     }
     Save-State
-    Log ("Result: $($ini.PythonState) Python=$($ini.PythonVersion); $($ini.DotnetState) SDK=$($ini.DotnetVersion); Desktop=$($ini.DesktopState)")
+    Log ("Result: $($ini.PythonState) Python=$($ini.PythonVersion); $($ini.DotnetState) SDK=$($ini.DotnetVersion); Desktop=$($ini.DesktopState); Git=$($ini.GitState) $($ini.GitVersion)")
     exit 0
 } catch {
     $ini.Outcome='ERROR'; $ini.Status='Automatic setup failed'; $ini.Details=$_.Exception.Message
