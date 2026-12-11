@@ -504,6 +504,7 @@ static BOOL g_voxelWorldWipPopup=FALSE;
 enum EditorLoadState { EDITOR_LOAD_IDLE=0, EDITOR_LOAD_BUILDING=1, EDITOR_LOAD_STARTING=2, EDITOR_LOAD_WAIT_WINDOW=3, EDITOR_LOAD_DEPENDENCIES=4 };
 static int g_editorLoadState=EDITOR_LOAD_IDLE;
 static int g_editorLoadProgress=0;
+static int g_editorLoadTicks=0;
 static WCHAR g_editorLoadStatus[256]=L"";
 static HANDLE g_editorBuildProcess=0;
 static HANDLE g_editorDependencyProcess=0;
@@ -1275,7 +1276,7 @@ static BOOL beginEditorDependencyCheck(BOOL sourcePresent){
     g_editorDependencyProcess=pi.hProcess;
     g_editorNeedsBuild=sourcePresent;
     g_editorLoadState=EDITOR_LOAD_DEPENDENCIES;
-    g_editorLoadProgress=3;
+    g_editorLoadProgress=3;g_editorLoadTicks=0;
     wcpy(g_editorLoadStatus,L"Checking Python 3 and .NET 8 requirements...",256);
     editorLoadInvalidate();return TRUE;
 }
@@ -1332,7 +1333,7 @@ static void pollEditorLoading(){
         if(ec==STILL_ACTIVE){
             WCHAR stage[256];GetPrivateProfileStringW(L"Dependencies",L"Status",L"Checking dependencies...",stage,256,g_editorDependencyResult);
             wcpy(g_editorLoadStatus,stage,256);
-            if(g_editorLoadProgress<31)g_editorLoadProgress++;
+            g_editorLoadTicks++;if(g_editorLoadTicks%12==0&&g_editorLoadProgress<64)g_editorLoadProgress++;
             editorLoadInvalidate();return;
         }
         CloseHandle(g_editorDependencyProcess);g_editorDependencyProcess=0;

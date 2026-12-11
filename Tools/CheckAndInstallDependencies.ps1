@@ -285,12 +285,13 @@ function Install-Git {
         if(Test-Path $outLog) { Get-Content $outLog | ForEach-Object { Log ([string]$_) } }
         if(Test-Path $errLog) { Get-Content $errLog | ForEach-Object { Log ([string]$_) } }
         Log "WinGet Git exit code $($proc.ExitCode)"
+        Phase 'Verifying Git installation...'
         if(Find-Git) { return }
         Log 'WinGet did not leave a usable git.exe; falling back to the official Git for Windows installer.'
     } else {
         Log 'WinGet not found; falling back to the official Git for Windows installer.'
     }
-    Phase 'Installing Git from the official installer...'
+    Phase 'Downloading Git installer...'
     try {
         $release = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'REX-Dependencies' }
         $asset = @($release.assets | Where-Object { $_.name -match '^Git-.*-64-bit\.exe$' }) | Select-Object -First 1
@@ -305,8 +306,10 @@ function Install-Git {
         Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $installer
     }
     if(-not (Test-Path -LiteralPath $installer)) { throw 'Git installer download failed. Install Git manually from https://git-scm.com/download/win' }
+    Phase 'Installing Git...'
     $inst = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
     Log "Git installer exit code $($inst.ExitCode)"
+    Phase 'Verifying Git installation...'
     if(Find-Git) { return }
     throw 'Install finished but Git was not found. Install Git manually from https://git-scm.com/download/win'
 }
