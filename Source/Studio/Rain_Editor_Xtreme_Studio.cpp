@@ -669,7 +669,22 @@ static BOOL extractTaggedValue(const char* text,const char* key,WCHAR* out,int c
     return FALSE;
 }
 static BOOL releaseIdsEqual(const WCHAR* a,const WCHAR* b){
-    if(!a||!b)return FALSE;while(*a==' '||*a=='\t')a++;while(*b==' '||*b=='\t')b++;if((*a=='v'||*a=='V')&&a[1]>='0'&&a[1]<='9')a++;if((*b=='v'||*b=='V')&&b[1]>='0'&&b[1]<='9')b++;return wcmpci(a,b)==0;
+    if(!a||!b)return FALSE;while(*a==' '||*a=='\t')a++;while(*b==' '||*b=='\t')b++;if((*a=='v'||*a=='V')&&a[1]>='0'&&a[1]<='9')a++;if((*b=='v'||*b=='V')&&b[1]>='0'&&b[1]<='9')b++;
+    while(*a&&*b){
+        if(*a>='0'&&*a<='9'&&*b>='0'&&*b<='9'){
+            while(*a=='0'&&a[1]>='0'&&a[1]<='9')a++;
+            while(*b=='0'&&b[1]>='0'&&b[1]<='9')b++;
+            const WCHAR* ea=a;while(*ea>='0'&&*ea<='9')ea++;
+            const WCHAR* eb=b;while(*eb>='0'&&*eb<='9')eb++;
+            if((ea-a)!=(eb-b))return FALSE;
+            while(a<ea){if(*a!=*b)return FALSE;a++;b++;}
+            continue;
+        }
+        WCHAR ca=*a,cb=*b;if(ca>='a'&&ca<='z')ca-=32;if(cb>='a'&&cb<='z')cb-=32;
+        if(ca!=cb)return FALSE;
+        a++;b++;
+    }
+    return *a==0&&*b==0;
 }
 static BOOL writeReleaseUpdaterScript(WCHAR* outPath,int cap){
     joinPath(outPath,cap,g_updaterRoot,L"REX_release_updater.ps1");
@@ -862,7 +877,9 @@ static BOOL writeUpdaterApplyBatch(WCHAR* outBatch,int cap){
     joinPath(outBatch,cap,g_updaterRoot,L"REX_apply_update.bat");
     static const WCHAR* body=
         L"@echo off\r\n"
+        L"title REX Update - applying, please wait\r\n"
         L"setlocal EnableExtensions DisableDelayedExpansion\r\n"
+        L"echo Applying REX update, please wait...\r\n"
         L"set \"PARENT_PID=%~1\"\r\n"
         L"set \"PAYLOAD=%~2\"\r\n"
         L"set \"INSTALL=%~3\"\r\n"
@@ -880,8 +897,10 @@ static BOOL writeUpdaterApplyBatch(WCHAR* outBatch,int cap){
         L"if not exist \"%PAYLOAD%\\REXStudioCore.exe\" goto invalid_stage\r\n"
         L"if not exist \"%PAYLOAD%\\Editor\\bin-imgui\\Rain_Editor_Xtreme.exe\" goto invalid_stage\r\n"
         L"taskkill /F /IM Rain_Editor_Xtreme.exe >nul 2>&1\r\n"
+        L"taskkill /F /IM REXStudioCore.exe >nul 2>&1\r\n"
         L"attrib -R \"%INSTALL%\\*\" /S /D >nul 2>&1\r\n"
-        L"robocopy \"%PAYLOAD%\" \"%INSTALL%\" /E /IS /IT /R:20 /W:1 /COPY:DAT /DCOPY:DAT /NFL /NDL /NJH /NJS /NP /XF settings.ini .gitignore .gitattributes /XD .git\r\n"
+        L"echo Copying new files...\r\n"
+        L"robocopy \"%PAYLOAD%\" \"%INSTALL%\" /E /IS /IT /R:3 /W:1 /COPY:DAT /DCOPY:DAT /NFL /NDL /NJH /NJS /NP /XF settings.ini .gitignore .gitattributes /XD .git\r\n"
         L"set \"RC=%ERRORLEVEL%\"\r\n"
         L"if %RC% GEQ 8 goto copy_failed\r\n"
         L"rem GitHub Release contains prebuilt runtime binaries. Never compile on the user machine.\r\n"
@@ -925,7 +944,7 @@ static BOOL writeUpdaterApplyBatch(WCHAR* outBatch,int cap){
 static BOOL launchUpdaterApplyBatch(WCHAR* outLaunchError,int cap){
     if(outLaunchError&&cap>0)outLaunchError[0]=0;g_updaterApplyWin32Error=0;WCHAR batch[MAX_PATHX];if(!writeUpdaterApplyBatch(batch,MAX_PATHX)){g_updaterApplyWin32Error=GetLastError();if(outLaunchError&&cap>0)wcpy(outLaunchError,L"Could not create the temporary Release apply BAT.",cap);return FALSE;}
     WCHAR pid[32];intToW((int)GetCurrentProcessId(),pid,32);WCHAR args[8192];args[0]=0;wcat(args,pid,8192);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterPayload);wcat(args,L" ",8192);quoteArg(args,8192,g_appDir);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterStage);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterRemoteCommit);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterCommitFile);wcat(args,L" ",8192);quoteArg(args,8192,g_updaterApplyErrorFile);wcat(args,L" ",8192);quoteArg(args,8192,g_selfExe);
-    HINSTANCE sh=ShellExecuteW(0,L"open",batch,args,g_updaterRoot,SW_HIDE);if((ULONG_PTR)sh>32)return TRUE;
+    HINSTANCE sh=ShellExecuteW(0,L"open",batch,args,g_updaterRoot,SW_SHOW);if((ULONG_PTR)sh>32)return TRUE;
     WCHAR comspec[MAX_PATHX];DWORD got=GetEnvironmentVariableW(L"ComSpec",comspec,MAX_PATHX);if(!got||got>=MAX_PATHX)wcpy(comspec,L"C:\\Windows\\System32\\cmd.exe",MAX_PATHX);WCHAR cmd[8192];wcpy(cmd,L"\"",8192);wcat(cmd,comspec,8192);wcat(cmd,L"\" /D /S /C \"\"",8192);wcat(cmd,batch,8192);wcat(cmd,L"\" ",8192);wcat(cmd,args,8192);wcat(cmd,L"\"",8192);
     STARTUPINFOW si;memset(&si,0,sizeof(si));si.cb=sizeof(si);PROCESS_INFORMATION pi;memset(&pi,0,sizeof(pi));if(CreateProcessW(comspec,cmd,0,0,FALSE,CREATE_NO_WINDOW,0,g_updaterRoot,&si,&pi)){if(pi.hThread)CloseHandle(pi.hThread);if(pi.hProcess)CloseHandle(pi.hProcess);return TRUE;}
     g_updaterApplyWin32Error=GetLastError();WCHAR code[32];intToW((int)g_updaterApplyWin32Error,code,32);if(outLaunchError&&cap>0){wcpy(outLaunchError,L"Windows could not launch the Release apply BAT. Win32 error ",cap);wcat(outLaunchError,code,cap);wcat(outLaunchError,L".",cap);}return FALSE;
