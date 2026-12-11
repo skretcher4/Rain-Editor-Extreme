@@ -273,11 +273,42 @@ function Install-Git {
     if(Find-Git) { Log 'Git became available before install; skipping WinGet.'; return }
     Phase 'Installing Git via WinGet...'
     $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
-    if(-not $winget) { throw 'WinGet not found. Install Git manually from https://git-scm.com/download/win and retry.' }
-    & $winget install --id Git.Git --exact --accept-source-agreements --accept-package-agreements 2>&1 | ForEach-Object { Log ([string]$_) }
-    if($LASTEXITCODE -ne 0) { throw "WinGet Git exit code $LASTEXITCODE. Install manually from https://git-scm.com/download/win" }
+    if($winget) {
+        $outLog = Join-Path $env:TEMP 'rex_winget_git_out.log'
+        $errLog = Join-Path $env:TEMP 'rex_winget_git_err.log'
+        $proc = Start-Process -FilePath $winget -ArgumentList @('install','--id','Git.Git','--exact','--accept-source-agreements','--accept-package-agreements') -NoNewWindow -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+        if(-not $proc.WaitForExit(180000)) {
+            Log 'WinGet timed out after 180 seconds; killing it and using the direct installer fallback.'
+            try { $proc.Kill() } catch { }
+            $proc.WaitForExit()
+        }
+        if(Test-Path $outLog) { Get-Content $outLog | ForEach-Object { Log ([string]$_) } }
+        if(Test-Path $errLog) { Get-Content $errLog | ForEach-Object { Log ([string]$_) } }
+        Log "WinGet Git exit code $($proc.ExitCode)"
+        if(Find-Git) { return }
+        Log 'WinGet did not leave a usable git.exe; falling back to the official Git for Windows installer.'
+    } else {
+        Log 'WinGet not found; falling back to the official Git for Windows installer.'
+    }
+    Phase 'Installing Git from the official installer...'
+    try {
+        $release = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'REX-Dependencies' }
+        $asset = @($release.assets | Where-Object { $_.name -match '^Git-.*-64-bit\.exe$' }) | Select-Object -First 1
+    } catch { $asset = $null }
+    if(-not $asset) { throw 'Official Git installer asset not found. Install Git manually from https://git-scm.com/download/win' }
+    $installer = Join-Path $env:TEMP $asset.name
+    $curl = (Get-Command curl.exe -ErrorAction SilentlyContinue).Source
+    if($curl) {
+        & $curl -L --fail --silent --show-error -o $installer $asset.browser_download_url 2>&1 | ForEach-Object { Log ([string]$_) }
+        if($LASTEXITCODE -ne 0) { throw 'Git installer download failed. Install Git manually from https://git-scm.com/download/win' }
+    } else {
+        Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $installer
+    }
+    if(-not (Test-Path -LiteralPath $installer)) { throw 'Git installer download failed. Install Git manually from https://git-scm.com/download/win' }
+    $inst = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+    Log "Git installer exit code $($inst.ExitCode)"
     if(Find-Git) { return }
-    throw 'WinGet finished but Git was not found. Install manually from https://git-scm.com/download/win'
+    throw 'Install finished but Git was not found. Install Git manually from https://git-scm.com/download/win'
 }
 Save-State
 try {
