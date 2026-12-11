@@ -700,7 +700,7 @@ static BOOL writeReleaseUpdaterScript(WCHAR* outPath,int cap){
         L"    [string]$Payload = '',\r\n"
         L"    [string]$Install = '',\r\n"
         L"    [string]$Stage = '',\r\n"
-        L"    [string]$Release = '',\r\n"
+        L"    [string]$ReleaseTag = '',\r\n"
         L"    [string]$ReleaseFile = '',\r\n"
         L"    [string]$ErrorFile = '',\r\n"
         L"    [string]$SelfExe = ''\r\n"
@@ -843,7 +843,7 @@ static BOOL writeReleaseUpdaterScript(WCHAR* outPath,int cap){
         L"            exit 3\r\n"
         L"        }\r\n"
         L"    }\r\n"
-        L"    $Release | Out-File -LiteralPath $ReleaseFile -Encoding ascii\r\n"
+        L"    $ReleaseTag | Out-File -LiteralPath $ReleaseFile -Encoding ascii\r\n"
         L"    Remove-Item -LiteralPath $ErrorFile -ErrorAction SilentlyContinue\r\n"
         L"    if (Test-Path $SelfExe) { Start-Process $SelfExe; Start-Sleep -Milliseconds 500; Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue; exit 0 }\r\n"
         L"    ('Release was applied, but the Studio executable path no longer exists: ' + $SelfExe) | Out-File -LiteralPath $ErrorFile -Encoding ascii\r\n"
@@ -989,7 +989,7 @@ static BOOL writeUpdaterApplyBatch(WCHAR* outBatch,int cap){
 static BOOL launchUpdaterApplyBatch(WCHAR* outLaunchError,int cap){
     if(outLaunchError&&cap>0)outLaunchError[0]=0;g_updaterApplyWin32Error=0;WCHAR script[MAX_PATHX];if(!writeReleaseUpdaterScript(script,MAX_PATHX)){g_updaterApplyWin32Error=GetLastError();if(outLaunchError&&cap>0)wcpy(outLaunchError,L"Could not create the temporary Release apply script.",cap);return FALSE;}
     WCHAR ps[MAX_PATHX];if(!locatePowerShell(ps,MAX_PATHX)){if(outLaunchError&&cap>0)wcpy(outLaunchError,L"PowerShell was not found for the Release apply script.",cap);return FALSE;}
-    WCHAR pid[32];intToW((int)GetCurrentProcessId(),pid,32);WCHAR cmd[16384];cmd[0]=0;wcpy(cmd,L"\"",16384);wcat(cmd,ps,16384);wcat(cmd,L"\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"",16384);wcat(cmd,script,16384);wcat(cmd,L"\" -Mode Apply -ParentPid ",16384);wcat(cmd,pid,16384);wcat(cmd,L" -Payload \"",16384);wcat(cmd,g_updaterPayload,16384);wcat(cmd,L"\" -Install \"",16384);wcat(cmd,g_appDir,16384);wcat(cmd,L"\" -Stage \"",16384);wcat(cmd,g_updaterStage,16384);wcat(cmd,L"\" -Release \"",16384);wcat(cmd,g_updaterRemoteCommit,16384);wcat(cmd,L"\" -ReleaseFile \"",16384);wcat(cmd,g_updaterCommitFile,16384);wcat(cmd,L"\" -ErrorFile \"",16384);wcat(cmd,g_updaterApplyErrorFile,16384);wcat(cmd,L"\" -SelfExe \"",16384);wcat(cmd,g_selfExe,16384);wcat(cmd,L"\"",16384);
+    WCHAR pid[32];intToW((int)GetCurrentProcessId(),pid,32);WCHAR cmd[16384];cmd[0]=0;wcpy(cmd,L"\"",16384);wcat(cmd,ps,16384);wcat(cmd,L"\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"",16384);wcat(cmd,script,16384);wcat(cmd,L"\" -Mode Apply -ParentPid ",16384);wcat(cmd,pid,16384);wcat(cmd,L" -Payload \"",16384);wcat(cmd,g_updaterPayload,16384);wcat(cmd,L"\" -Install \"",16384);wcat(cmd,g_appDir,16384);wcat(cmd,L"\" -Stage \"",16384);wcat(cmd,g_updaterStage,16384);wcat(cmd,L"\" -ReleaseTag \"",16384);wcat(cmd,g_updaterRemoteCommit,16384);wcat(cmd,L"\" -ReleaseFile \"",16384);wcat(cmd,g_updaterCommitFile,16384);wcat(cmd,L"\" -ErrorFile \"",16384);wcat(cmd,g_updaterApplyErrorFile,16384);wcat(cmd,L"\" -SelfExe \"",16384);wcat(cmd,g_selfExe,16384);wcat(cmd,L"\"",16384);
     STARTUPINFOW si;memset(&si,0,sizeof(si));si.cb=sizeof(si);PROCESS_INFORMATION pi;memset(&pi,0,sizeof(pi));if(CreateProcessW(ps,cmd,0,0,FALSE,0,0,g_updaterRoot,&si,&pi)){if(pi.hThread)CloseHandle(pi.hThread);if(pi.hProcess)CloseHandle(pi.hProcess);return TRUE;}
     g_updaterApplyWin32Error=GetLastError();WCHAR code[32];intToW((int)g_updaterApplyWin32Error,code,32);if(outLaunchError&&cap>0){wcpy(outLaunchError,L"Windows could not launch the Release apply script. Win32 error ",cap);wcat(outLaunchError,code,cap);wcat(outLaunchError,L".",cap);}return FALSE;
 }
