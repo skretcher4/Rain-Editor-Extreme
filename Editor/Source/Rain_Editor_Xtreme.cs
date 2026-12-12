@@ -2749,6 +2749,10 @@ namespace Rain_Editor_Xtreme
         {
             public Image Source;
             public Bitmap Tinted;
+            // Size captured at creation: accounting must never read Width/Height from a
+            // bitmap that another cache purge may already have disposed.
+            public int Width;
+            public int Height;
             public long LastUse;
         }
         private readonly Dictionary<string, TileTintCacheEntry> tileTintBitmapCache = new Dictionary<string, TileTintCacheEntry>(StringComparer.Ordinal);
@@ -4630,19 +4634,29 @@ namespace Rain_Editor_Xtreme
                     entry.LastUse = ++tileTintUseClock;
                     return entry.Tinted;
                 }
-                if (entry?.Tinted != null) tileTintBitmapCacheBytes -= Math.Max(1L, (long)entry.Tinted.Width * entry.Tinted.Height * 4L);
-                try { entry?.Tinted?.Dispose(); } catch { }
+                // A caller from this same paint pass may still hold the old tinted bitmap;
+                // only drop the entry and let the GC reclaim the GDI+ image. Disposing here
+                // (and then reading Width of the disposed image) crashed the canvas with
+                // "Parameter is not valid".
+                if (entry != null) tileTintBitmapCacheBytes -= Math.Max(1L, (long)entry.Width * entry.Height * 4L);
                 tileTintBitmapCache.Remove(key);
             }
-            Bitmap tinted = new Bitmap(Math.Max(1, source.Width), Math.Max(1, source.Height), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using (Graphics tg = Graphics.FromImage(tinted))
+            Bitmap tinted;
+            try
             {
-                tg.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                tg.InterpolationMode = InterpolationMode.NearestNeighbor;
-                tg.PixelOffsetMode = PixelOffsetMode.Half;
-                tg.DrawImage(source, new Rectangle(0, 0, tinted.Width, tinted.Height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel, GetTintAttributes(tint));
+                tinted = new Bitmap(Math.Max(1, source.Width), Math.Max(1, source.Height), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (Graphics tg = Graphics.FromImage(tinted))
+                {
+                    tg.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    tg.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    tg.PixelOffsetMode = PixelOffsetMode.Half;
+                    tg.DrawImage(source, new Rectangle(0, 0, tinted.Width, tinted.Height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel, GetTintAttributes(tint));
+                }
             }
-            entry = new TileTintCacheEntry { Source = source, Tinted = tinted, LastUse = ++tileTintUseClock };
+            catch (ArgumentException) { return null; }        // source bitmap already purged
+            catch (ObjectDisposedException) { return null; }
+            catch (ExternalException) { return null; }        // GDI+ failure: draw the tile untinted
+            entry = new TileTintCacheEntry { Source = source, Tinted = tinted, Width = tinted.Width, Height = tinted.Height, LastUse = ++tileTintUseClock };
             tileTintBitmapCache[key] = entry;
             tileTintBitmapCacheBytes += Math.Max(1L, (long)tinted.Width * tinted.Height * 4L);
             while ((tileTintBitmapCache.Count > TileTintBitmapCacheLimit || tileTintBitmapCacheBytes > TileTintBitmapCacheBudgetBytes) && tileTintBitmapCache.Count > 1)
@@ -4654,8 +4668,9 @@ namespace Rain_Editor_Xtreme
                     if (kv.Value.LastUse < oldest) { oldest = kv.Value.LastUse; oldestKey = kv.Key; }
                 }
                 if (oldestKey == null || !tileTintBitmapCache.TryGetValue(oldestKey, out TileTintCacheEntry oldEntry)) break;
-                if (oldEntry?.Tinted != null) tileTintBitmapCacheBytes -= Math.Max(1L, (long)oldEntry.Tinted.Width * oldEntry.Tinted.Height * 4L);
-                try { oldEntry?.Tinted?.Dispose(); } catch { }
+                if (oldEntry != null) tileTintBitmapCacheBytes -= Math.Max(1L, (long)oldEntry.Width * oldEntry.Height * 4L);
+                // Never dispose an evicted tinted bitmap: it may still be referenced by the
+                // paint pass that is using it right now. The GC reclaims it.
                 tileTintBitmapCache.Remove(oldestKey);
             }
             if (tileTintBitmapCacheBytes < 0) tileTintBitmapCacheBytes = 0;
@@ -4669,8 +4684,9 @@ namespace Rain_Editor_Xtreme
             try{imGuiStaticScrollSurface?.Dispose();}catch{}imGuiStaticScrollSurface=null;
             try{imGuiPreviewTileOverlaySurface?.Dispose();}catch{}imGuiPreviewTileOverlaySurface=null;
             imGuiPreviewTileOverlayRevision=-1;imGuiPreviewTileOverlayLayer=-1;
-            foreach(var entry in tileTintBitmapCache.Values)try{entry?.Tinted?.Dispose();}catch{}
-            tileTintBitmapCache.Clear();tileTintBitmapCacheBytes=0;tileTintUseClock=0;
+            // Clear the cache before disposing so no lookup can ever observe a disposed bitmap.
+            var tintEvicted=tileTintBitmapCache.Values.ToArray();tileTintBitmapCache.Clear();tileTintBitmapCacheBytes=0;tileTintUseClock=0;
+            foreach(var entry in tintEvicted)try{entry?.Tinted?.Dispose();}catch{}
             foreach(var a in tintAttributeCache.Values)try{a?.Dispose();}catch{}tintAttributeCache.Clear();
             foreach(var b in materialBrushCache.Values)try{b?.Dispose();}catch{}materialBrushCache.Clear();
             // Light's base cache is a full-room bitmap. When not actively painting it is pure
