@@ -1856,7 +1856,12 @@ namespace Rain_Editor_Xtreme
             string[] defaults = CreateDefaultLines();
             string[] lines;
             int oldLength = RawLines == null ? 0 : RawLines.Length;
-            if (!PreserveOriginalFormatting || oldLength == 0)
+            // Runtime-format sources (vanilla/DLC rooms) carry game-format header lines instead of
+            // the authoring records (tile/effects/level/LO props) that Drizzle's loadLevel reads;
+            // preserving them verbatim produces a snapshot the official renderer rejects on the
+            // light contract. Always canonicalize runtime-format sources on save/snapshot.
+            bool canonical = !PreserveOriginalFormatting || oldLength == 0 || !(RawLines[0] ?? string.Empty).TrimStart().StartsWith("[", StringComparison.Ordinal);
+            if (canonical)
             {
                 lines = (string[])defaults.Clone();
             }
@@ -1870,7 +1875,6 @@ namespace Rain_Editor_Xtreme
             }
 
             bool wasNew = NewDocument;
-            bool canonical = !PreserveOriginalFormatting;
             lines[0] = BuildGeometryLine();
             if (canonical || TilesDirty)
             {
@@ -4289,7 +4293,7 @@ namespace Rain_Editor_Xtreme
                         for (x = minX; x <= maxX; x++)
                         {
                             for (y = minY; y <= maxY; y++)
-                                DrawCell(g, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
+                                DrawCell(g, d, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
                         }
                     }
                     finally
@@ -4312,7 +4316,7 @@ namespace Rain_Editor_Xtreme
                     for (x = minX; x <= maxX; x++)
                     {
                         for (y = minY; y <= maxY; y++)
-                            DrawCell(g, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
+                            DrawCell(g, d, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
                     }
                 }
                 return;
@@ -4329,7 +4333,7 @@ namespace Rain_Editor_Xtreme
                 for (x = minX; x <= maxX; x++)
                 {
                     for (y = minY; y <= maxY; y++)
-                        DrawCell(g, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
+                        DrawCell(g, d, d.Cells[l, x, y], l, x, y, ts, layerAlpha);
                 }
             }
 
@@ -4337,7 +4341,7 @@ namespace Rain_Editor_Xtreme
             for (x = minX; x <= maxX; x++)
             {
                 for (y = minY; y <= maxY; y++)
-                    DrawCell(g, d.Cells[layer, x, y], layer, x, y, ts, activeAlpha);
+                    DrawCell(g, d, d.Cells[layer, x, y], layer, x, y, ts, activeAlpha);
             }
         }
 
@@ -4358,7 +4362,7 @@ namespace Rain_Editor_Xtreme
                         {
                             int layerAlpha = host.GetGeometryLayerVisualizationAlpha(l);
                             if (painted) layerAlpha = (int)Math.Round(layerAlpha * (120.0 / 255.0));
-                            DrawCell(g, c, l, x, y, ts, layerAlpha);
+                            DrawCell(g, d, c, l, x, y, ts, layerAlpha);
                             painted = true;
                         }
                     }
@@ -4366,7 +4370,26 @@ namespace Rain_Editor_Xtreme
             }
         }
 
-        private void DrawCell(Graphics g, GeoCell c, int layer, int x, int y, float ts, int alpha)
+        private static bool CellHasCrack(GeoCell c) => c != null && c.Features != null && c.Features.Contains(11);
+
+        // RainEd crack rendering: a crack connects to a neighbor that is not solid
+        // or that carries a crack itself; connected axes draw as an open tube
+        // (two parallel walls) through the solid cell instead of a diagonal slash.
+        private static bool CrackCanConnect(LevelDocument d, int layer, int x, int y)
+        {
+            if (d == null || d.Cells == null || layer < 0 || layer >= d.Cells.GetLength(0)) return false;
+            if (x < 0 || y < 0 || x >= d.Cells.GetLength(1) || y >= d.Cells.GetLength(2)) return false;
+            GeoCell n = d.Cells[layer, x, y];
+            return n == null || n.Terrain != 1 || CellHasCrack(n);
+        }
+
+        private static void CrackTubeAxes(LevelDocument d, int layer, int x, int y, out bool crackH, out bool crackV)
+        {
+            crackH = CrackCanConnect(d, layer, x - 1, y) || CrackCanConnect(d, layer, x + 1, y);
+            crackV = CrackCanConnect(d, layer, x, y - 1) || CrackCanConnect(d, layer, x, y + 1);
+        }
+
+        private void DrawCell(Graphics g, LevelDocument d, GeoCell c, int layer, int x, int y, float ts, int alpha)
         {
             if (c == null || (c.Terrain == 0 && (c.Features == null || c.Features.Count == 0))) return;
             float sx = panX + x * ts;
@@ -4406,6 +4429,33 @@ namespace Rain_Editor_Xtreme
                                     DrawTintedGeometryIcon(g, shortcutIcon, new RectangleF(sx, sy, ts, ts), host.GetGeometryFeatureColor(Math.Min(255, alpha)));
                             }
                         }
+                        else if (c.Terrain == 1 && CellHasCrack(c))
+                        {
+                            // RainEd-style crack tube: a cracked solid that connects
+                            // sideways and/or vertically is drawn as two parallel
+                            // walls with the middle open, not as a filled cell.
+                            CrackTubeAxes(d, layer, x, y, out bool crackH, out bool crackV);
+                            Brush b = GetMaterialCellBrush(baseColor);
+                            float bar = Math.Max(1f, ts * 0.20f);
+                            if (crackH && crackV)
+                            {
+                                g.FillRectangle(b, sx, sy, bar, bar);
+                                g.FillRectangle(b, sx + ts - bar, sy, bar, bar);
+                                g.FillRectangle(b, sx, sy + ts - bar, bar, bar);
+                                g.FillRectangle(b, sx + ts - bar, sy + ts - bar, bar, bar);
+                            }
+                            else if (crackH)
+                            {
+                                g.FillRectangle(b, r.X, r.Y, r.Width, bar);
+                                g.FillRectangle(b, r.X, r.Y + r.Height - bar, r.Width, bar);
+                            }
+                            else if (crackV)
+                            {
+                                g.FillRectangle(b, r.X, r.Y, bar, r.Height);
+                                g.FillRectangle(b, r.X + r.Width - bar, r.Y, bar, r.Height);
+                            }
+                            else g.FillRectangle(b, r);
+                        }
                         else
                         {
                             g.FillRectangle(GetMaterialCellBrush(baseColor), r);
@@ -4429,7 +4479,7 @@ namespace Rain_Editor_Xtreme
             }
 
             if (c.Features.Count > 0 && ts >= 3f)
-                DrawGeometryFeatures(g, c, sx, sy, ts, alpha);
+                DrawGeometryFeatures(g, d, c, layer, x, y, sx, sy, ts, alpha);
             if (host.EditorPreferences.ShowObjectDebugNames && ts >= 8f && (c.Terrain != 0 || c.Features.Count > 0))
             {
                 string debug = c.Terrain != 0 ? "T" + c.Terrain.ToString(CultureInfo.InvariantCulture) : "Air";
@@ -4445,7 +4495,7 @@ namespace Rain_Editor_Xtreme
             }
         }
 
-        private void DrawGeometryFeatures(Graphics g, GeoCell c, float sx, float sy, float ts, int alpha)
+        private void DrawGeometryFeatures(Graphics g, LevelDocument d, GeoCell c, int layer, int x, int y, float sx, float sy, float ts, int alpha)
         {
             Color featureColor = host.GetGeometryFeatureColor(Math.Min(255, alpha));
             int i;
@@ -4477,9 +4527,13 @@ namespace Rain_Editor_Xtreme
                 }
                 else if (id == 11)
                 {
-                    // Crack is rendered as geometry rather than as an atlas sprite in the geometry preview.
-                    // A thick diagonal preview keeps its actual spatial meaning at every zoom.
-                    using (Pen p = new Pen(featureColor, Math.Max(1f, ts * 0.13f)))
+                    // RainEd-style crack: connected tubes are drawn by the solid-cell
+                    // fill (parallel walls); only the unconnected diagonal remains,
+                    // thin on open cells so it reads as a fissure, not a thick slash.
+                    CrackTubeAxes(d, layer, x, y, out bool crackH, out bool crackV);
+                    if (c.Terrain == 1 && (crackH || crackV)) continue;
+                    float w = c.Terrain == 1 ? Math.Max(1f, ts * 0.13f) : Math.Max(1f, ts * 0.10f);
+                    using (Pen p = new Pen(featureColor, w))
                     {
                         p.StartCap = LineCap.Square;
                         p.EndCap = LineCap.Square;
@@ -4970,7 +5024,7 @@ namespace Rain_Editor_Xtreme
                 else preview.Terrain = terrain;
             }
 
-            DrawCell(g, preview, layer, x, y, ts, previewAlpha);
+            DrawCell(g, d, preview, layer, x, y, ts, previewAlpha);
 
             using (Pen outline = new Pen(Color.FromArgb(Math.Min(255, (int)Math.Round(225.0 * previewAlpha / 255.0)), 235, 245, 255), Math.Max(1f, ts * 0.06f)))
             {
@@ -5804,7 +5858,25 @@ namespace Rain_Editor_Xtreme
             float y = panY + d.BufferTop * ts;
             float w = Math.Max(1, d.Width - d.BufferLeft - d.BufferRight) * ts;
             float h = Math.Max(1, d.Height - d.BufferTop - d.BufferBottom) * ts;
-            using (Pen p = new Pen(Color.White, 1.5f)) g.DrawRectangle(p, x, y, w, h);
+            // Official vanilla/Downpour/Watcher authoring rooms (loaded from the shared
+            // Drizzle.Data LevelEditorProjects tree): the extra buffer area sits outside
+            // the runtime room and is cropped on export, so show it as black void with a
+            // black border. Mod/custom rooms keep the original white border, no fill.
+            bool officialRoom = !string.IsNullOrEmpty(d.FilePath)
+                && d.FilePath.IndexOf("LevelEditorProjects", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (officialRoom && (d.BufferLeft > 0 || d.BufferTop > 0 || d.BufferRight > 0 || d.BufferBottom > 0))
+            {
+                float docX = panX, docY = panY;
+                float docW = Math.Max(1f, d.Width * ts), docH = Math.Max(1f, d.Height * ts);
+                using (Brush b = new SolidBrush(Color.Black))
+                {
+                    if (x > docX) g.FillRectangle(b, docX, docY, x - docX, docH);
+                    if (x + w < docX + docW) g.FillRectangle(b, x + w, docY, docX + docW - (x + w), docH);
+                    if (y > docY) g.FillRectangle(b, x, docY, w, y - docY);
+                    if (y + h < docY + docH) g.FillRectangle(b, x, y + h, w, docY + docH - (y + h));
+                }
+            }
+            using (Pen p = new Pen(officialRoom ? Color.Black : Color.White, 1.5f)) g.DrawRectangle(p, x, y, w, h);
         }
 
         private void DrawCameras(Graphics g, LevelDocument d, float ts)
@@ -10883,7 +10955,23 @@ namespace Rain_Editor_Xtreme
             return s;
         }
 
+        [System.ThreadStatic]
+        private static int ImGuiPreviewSettingsDepth;
+
         public PreviewRuntimeSettingsBridge ImGuiGetPreviewRuntimeSettings(int cameraIndex)
+        {
+            // Settings resolution re-enters this query (preview runtime -> project resolver -> here);
+            // cap the cycle depth instead of exhausting the stack on region switches.
+            if (ImGuiPreviewSettingsDepth > 3) return new PreviewRuntimeSettingsBridge();
+            ImGuiPreviewSettingsDepth++;
+            try
+            {
+            return ImGuiGetPreviewRuntimeSettingsCore(cameraIndex);
+            }
+            finally { ImGuiPreviewSettingsDepth--; }
+        }
+
+        private PreviewRuntimeSettingsBridge ImGuiGetPreviewRuntimeSettingsCore(int cameraIndex)
         {
             if (Document == null) return new PreviewRuntimeSettingsBridge();
             string stem = string.IsNullOrEmpty(Document.FilePath) ? string.Empty : Path.GetFileNameWithoutExtension(Document.FilePath);
@@ -16802,9 +16890,16 @@ namespace Rain_Editor_Xtreme
             bool willChange = false;
             if (erase)
             {
-                // Geometry RMB is content-priority erase, independent of the active tool. Hidden
-                // Shortcut Entrance marker 4 belongs to terrain 7 and is not a separate erase step.
-                willChange = c.LastUserFeatureIndex() >= 0 || c.Terrain != 0;
+                // RMB erases only what the active tool actually is: with a geometry feature
+                // selected it removes that feature (never the terrain underneath); with a
+                // terrain tool selected it clears terrain only. The old content-priority
+                // erase removed the feature and then the solid block on the next drag event.
+                if (geometryFeatureToolActive)
+                {
+                    int eraseFeature = IsBeamFeature(selectedFeatureId) ? GetActiveBeamFeatureId() : selectedFeatureId;
+                    willChange = eraseFeature >= 0 && c.Features.Contains(eraseFeature);
+                }
+                else willChange = c.Terrain != 0;
             }
             else if (geometryFeatureToolActive)
             {
@@ -16838,8 +16933,12 @@ namespace Rain_Editor_Xtreme
 
             if (erase)
             {
-                int featureIndex = c.LastUserFeatureIndex();
-                if (featureIndex >= 0) c.Features.RemoveAt(featureIndex);
+                if (geometryFeatureToolActive)
+                {
+                    int eraseFeature = IsBeamFeature(selectedFeatureId) ? GetActiveBeamFeatureId() : selectedFeatureId;
+                    int featureIndex = eraseFeature >= 0 ? c.Features.IndexOf(eraseFeature) : -1;
+                    if (featureIndex >= 0) c.Features.RemoveAt(featureIndex);
+                }
                 else
                 {
                     c.Terrain = 0;
@@ -17792,6 +17891,17 @@ namespace Rain_Editor_Xtreme
                         officialPerf("editor.post.fullroom-check","enabled="+(composeFull?"1":"0"));
                         if (composeFull) TryComposeFullRoomOfficialRender(outputDir, roomName);
                         officialPerf("editor.post.fullroom-done","ms="+postStep.Elapsed.TotalMilliseconds.ToString("0.###",CultureInfo.InvariantCulture));
+                        // Drizzle finalImage starts white and paints only inside the room rect, so
+                        // official camera PNGs of rooms narrower than the camera carry pure-white
+                        // margins that decode as giant white bars in game. Rewrite outside-rect
+                        // white pixels of the finished outputs to the vanilla margin code (1,0,0).
+                        try
+                        {
+                            if (Directory.Exists(outputDir))
+                                foreach (string pf in Directory.EnumerateFiles(outputDir, roomName + "_*.png", SearchOption.TopDirectoryOnly))
+                                    Rain_Editor_Xtreme.ImGuiFrontend.Program.ProjectFixExportedRoomPngMargins(pf,Document?.FilePath??string.Empty);
+                        }
+                        catch { }
                     }
                     catch (Exception ex)
                     {

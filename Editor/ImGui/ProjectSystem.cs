@@ -430,6 +430,69 @@ internal static partial class Program
         catch{}
     }
 
+    // The .RE manifest holds editor-only authoring state and must never live inside the mod
+    // folder: a published/shared mod folder would expose the author's private project file.
+    // The mod tree (p.Root) and its layout are unchanged; only the .RE file itself moves to
+    // %LOCALAPPDATA%\REX\Projects\<sha256(root)>\<name>.RE. Root is stored in the manifest,
+    // so loading from AppData still resolves every @project:/@source: path against p.Root.
+    private static string ProjectAppDataProjectsFolder()
+        =>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"REX","Projects");
+
+    private static string ProjectAppDataFolderForRoot(string root)
+    {
+        string key=(root??string.Empty).Trim();
+        try{if(key.Length>0)key=Path.GetFullPath(key);}catch{}
+        key=key.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).ToLowerInvariant();
+        using var sha=SHA256.Create();
+        string hash=Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(key))).Substring(0,32).ToLowerInvariant();
+        string dir=Path.Combine(ProjectAppDataProjectsFolder(),hash);Directory.CreateDirectory(dir);return dir;
+    }
+
+    private static string ProjectAppDataFilePath(string root,string fileName)
+    {
+        string stem=ProjectSafeSegment(Path.GetFileNameWithoutExtension(fileName??string.Empty),"Project");
+        return Path.Combine(ProjectAppDataFolderForRoot(root),stem+".RE");
+    }
+
+    private static string ProjectCanonicalAppDataFile(RexProject p)
+    {
+        if(p==null)return string.Empty;
+        string root=!string.IsNullOrWhiteSpace(p.Root)?p.Root:(Path.GetDirectoryName(p.ProjectFile??string.Empty)??string.Empty);
+        string name=Path.GetFileName(p.ProjectFile??string.Empty);
+        if(string.IsNullOrWhiteSpace(name)||!name.EndsWith(".RE",StringComparison.OrdinalIgnoreCase))
+            name=(p.Kind==RexProjectKind.World&&!string.IsNullOrWhiteSpace(p.Acronym)?ProjectNormalizeAcronym(p.Acronym):ProjectSafeSegment(p.Name,"Project"))+".RE";
+        return ProjectAppDataFilePath(root,name);
+    }
+
+    private static bool ProjectPathUnderAppDataProjects(string path)
+    {
+        try{return ProjectPathInside(ProjectAppDataProjectsFolder(),Path.GetFullPath(path));}catch{return false;}
+    }
+
+    private static void ProjectMigrateReToAppData(RexProject p)
+    {
+        try
+        {
+            if(p==null||string.IsNullOrWhiteSpace(p.ProjectFile)||!File.Exists(p.ProjectFile))return;
+            string current=Path.GetFullPath(p.ProjectFile);
+            if(ProjectPathUnderAppDataProjects(current))return;
+            string target=ProjectCanonicalAppDataFile(p);
+            if(string.IsNullOrWhiteSpace(target)||current.Equals(target,StringComparison.OrdinalIgnoreCase))return;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)??string.Empty);
+            string tmp=target+".migrating";
+            File.Copy(current,tmp,true);File.Move(tmp,target,true);
+            void Retarget(Dictionary<string,ProjectPayloadRef> dict)
+            {
+                foreach(var kv in dict)if(kv.Value!=null&&string.Equals(kv.Value.SourceFile,current,StringComparison.OrdinalIgnoreCase))kv.Value.SourceFile=target;
+            }
+            Retarget(p.LazyEmbeddedLevels);Retarget(p.LazyEmbeddedLights);Retarget(p.LazyEmbeddedSettings);Retarget(p.LazyEmbeddedCampaignSettings);Retarget(p.LazyEmbeddedProjectFiles);
+            p.ProjectFile=target;
+            try{File.Delete(current);}catch{}
+            Log("PROJECT .RE migrated out of mod folder to AppData: "+target);
+        }
+        catch(Exception ex){Log("PROJECT .RE AppData migration failed (keeping original): "+ex.Message);}
+    }
+
     private static string ProjectDefaultModsRoot()
     {
         try
@@ -2751,6 +2814,18 @@ internal static partial class Program
         ProjectCaptureSessionFiles(p);
         if(string.IsNullOrWhiteSpace(p.ProjectFile))throw new InvalidOperationException("Project has no .RE path.");
         if(string.IsNullOrWhiteSpace(p.Root))p.Root=Path.GetDirectoryName(p.ProjectFile)??string.Empty;
+        // The .RE belongs in AppData, never in the mod folder; relocate the write target
+        // (payload refs are committed against p.ProjectFile below) and drop the old copy
+        // after a successful write.
+        string relocatedFrom=string.Empty;
+        try
+        {
+            string canonicalProjectFile=ProjectCanonicalAppDataFile(p);
+            string currentProjectFile=Path.GetFullPath(p.ProjectFile);
+            if(!string.IsNullOrWhiteSpace(canonicalProjectFile)&&!currentProjectFile.Equals(canonicalProjectFile,StringComparison.OrdinalIgnoreCase)&&!ProjectPathUnderAppDataProjects(currentProjectFile))
+            {relocatedFrom=currentProjectFile;p.ProjectFile=canonicalProjectFile;}
+        }
+        catch{}
         string sourceProjectFile=Path.GetFullPath(p.ProjectFile);
         string targetProjectFile=sourceProjectFile;
         string liveLevel=core?.Document?.FilePath??string.Empty;
@@ -2926,6 +3001,7 @@ internal static partial class Program
             sharedProjectPayloadStream?.Dispose();
         }
         File.Move(tmp,targetProjectFile,true);
+        if(relocatedFrom.Length>0&&!relocatedFrom.Equals(targetProjectFile,StringComparison.OrdinalIgnoreCase))try{File.Delete(relocatedFrom);}catch{}
         void CommitPayloads(Dictionary<string,string> loaded,Dictionary<string,ProjectPayloadRef> lazy,Dictionary<string,string> pending,Dictionary<string,ProjectPayloadRef> next)
         {
             loaded.Clear();pending.Clear();lazy.Clear();foreach(var kv in next){kv.Value.SourceFile=p.ProjectFile;lazy[kv.Key]=kv.Value;}
@@ -3083,6 +3159,9 @@ internal static partial class Program
             }
             catch{}
         }
+        // Legacy projects keep their .RE inside the mod folder; move it to AppData on open
+        // (byte-identical copy, lazy payload refs retargeted) so it stops being exposed.
+        ProjectMigrateReToAppData(p);
         ProjectResetSessionMaterialization(p);
         if(int.TryParse(ProjectReadString(d,"Project.FormatVersion","1"),out int fv))p.FormatVersion=fv;
         if(Enum.TryParse(ProjectReadString(d,"Project.Kind","World"),true,out RexProjectKind k))p.Kind=k;
@@ -3709,7 +3788,16 @@ internal static partial class Program
     {
         try
         {
-            string exact=Path.Combine(root,ProjectNormalizeAcronym(acronym)+".RE");if(File.Exists(exact))return exact;
+            // .RE files live in AppData now; check there first, then the legacy in-root location
+            // (which ProjectLoadFile migrates out of the mod folder on open).
+            string acrNorm=ProjectNormalizeAcronym(acronym);
+            string appDir=ProjectAppDataFolderForRoot(root);
+            string appExact=Path.Combine(appDir,acrNorm+".RE");if(File.Exists(appExact))return appExact;
+            if(Directory.Exists(appDir))foreach(string f in Directory.EnumerateFiles(appDir,"*.RE",SearchOption.TopDirectoryOnly))
+            {
+                try{var d=ProjectReadKv(f);if(ProjectNormalizeAcronym(ProjectReadString(d,"Region.Acronym",string.Empty)).Equals(acrNorm,StringComparison.OrdinalIgnoreCase))return f;}catch{}
+            }
+            string exact=Path.Combine(root,acrNorm+".RE");if(File.Exists(exact))return exact;
             foreach(string f in Directory.EnumerateFiles(root,"*.RE",SearchOption.TopDirectoryOnly))
             {
                 try{var d=ProjectReadKv(f);if(ProjectNormalizeAcronym(ProjectReadString(d,"Region.Acronym",string.Empty)).Equals(ProjectNormalizeAcronym(acronym),StringComparison.OrdinalIgnoreCase))return f;}catch{}
@@ -3734,7 +3822,7 @@ internal static partial class Program
             string sourceRoot=ProjectFindOwningModRootFromWorldPath(source),display=WorldReadDisplayNameBesideWorld(source,acr);bool existingStructure=!string.IsNullOrWhiteSpace(sourceRoot)&&Directory.Exists(sourceRoot);
             if(existingStructure)
             {
-                string existingRe=ProjectFindExistingReForWorld(sourceRoot,acr);if(File.Exists(existingRe)){WorldEndRenderedPreviewLevelMode();ProjectActivate(ProjectLoadFile(existingRe));showProjectWizard=false;projectWizardStatus="Opened existing project: "+existingRe;return;}
+                string existingRe=ProjectFindExistingReForWorld(sourceRoot,acr);if(File.Exists(existingRe)){WorldEndRenderedPreviewLevelMode();var loadedProject=ProjectLoadFile(existingRe);ProjectActivate(loadedProject);showProjectWizard=false;projectWizardStatus="Opened existing project: "+loadedProject.ProjectFile;return;}
             }
             if(string.IsNullOrWhiteSpace(sourceRoot))
             {
@@ -3743,7 +3831,7 @@ internal static partial class Program
             string projectDir=!ProjectIsSteamWorkshopPath(sourceRoot)&&Directory.Exists(sourceRoot)?sourceRoot:projectWizardModsRoot;
             if(string.IsNullOrWhiteSpace(projectDir)||ProjectIsSteamWorkshopPath(projectDir))projectDir=ProjectDefaultModsRoot();
             if(string.IsNullOrWhiteSpace(projectDir))projectDir=Path.GetDirectoryName(source)??Environment.CurrentDirectory;Directory.CreateDirectory(projectDir);
-            string projectFile=Path.Combine(projectDir,acr+".RE");if(File.Exists(projectFile)){int n=2;string baseName=Path.Combine(projectDir,acr);while(File.Exists(projectFile))projectFile=baseName+"_"+(n++).ToString(CultureInfo.InvariantCulture)+".RE";}
+            string projectFile=ProjectAppDataFilePath(sourceRoot,acr+".RE");if(File.Exists(projectFile)){int n=2;string appFolder=Path.GetDirectoryName(projectFile)??projectDir;string baseName=Path.Combine(appFolder,acr);while(File.Exists(projectFile))projectFile=baseName+"_"+(n++).ToString(CultureInfo.InvariantCulture)+".RE";}
             var p=new RexProject{ProjectFile=projectFile,Root=sourceRoot,Kind=RexProjectKind.World,Acronym=acr,RegionDisplayName=display,Name=display.Length>0?display:"World "+acr,ModId="rex.openworld."+acr.ToLowerInvariant(),Version="0.1.0",Author="",TargetGameVersion="v1.11.8",Tags="Regions",Requirements="crs",RequirementNames="Custom Regions Support",RainWorldRoot=core?.ImGuiGetRainWorldRoot()??string.Empty,CreatedUtc=DateTime.UtcNow.ToString("O",CultureInfo.InvariantCulture)};
             if(File.Exists(Path.Combine(sourceRoot,"modinfo.json")))ProjectReadExistingModInfo(p);
             ProjectEnsureCanonicalPaths(p);
@@ -3789,8 +3877,8 @@ internal static partial class Program
         string acr=ProjectNormalizeAcronym(projectWizardAcronym);if(projectWizardKind==RexProjectKind.World&&acr.Length<2)throw new InvalidOperationException("Region acronym needs at least 2 letters/numbers.");
         if(projectWizardKind==RexProjectKind.World)destination=Path.Combine(destination,acr);
         ProjectCreateDirectory(destination);
-        string reName=projectWizardKind==RexProjectKind.World?acr+".RE":ProjectSafeSegment(projectWizardName,"Project")+".RE";string projectFile=Path.Combine(destination,reName);
-        if(File.Exists(projectFile))throw new IOException("Project file already exists: "+projectFile);
+        string reName=projectWizardKind==RexProjectKind.World?acr+".RE":ProjectSafeSegment(projectWizardName,"Project")+".RE";string projectFile=ProjectAppDataFilePath(destination,reName);
+        if(File.Exists(projectFile)||File.Exists(Path.Combine(destination,reName)))throw new IOException("Project file already exists: "+projectFile);
         var p=new RexProject
         {
             ProjectFile=projectFile,Root=destination,Kind=projectWizardKind,Name=projectWizardName.Trim(),ModId=projectWizardModId.Trim(),Version=projectWizardVersion.Trim(),Author=projectWizardAuthor.Trim(),TargetGameVersion=projectWizardTarget.Trim(),Description=projectWizardDescription,
@@ -4136,6 +4224,9 @@ internal static partial class Program
         return result;
     }
 
+    [System.ThreadStatic]
+    private static int ProjectFindLiveSettingsReentrancy;
+
     private static string ProjectFindLiveRoomSettingsSource(RexProject p,string roomName,string timeline)
     {
         if(p==null||string.IsNullOrWhiteSpace(roomName))return string.Empty;
@@ -4155,7 +4246,15 @@ internal static partial class Program
         // currently open room. Reuse that directory before falling back to a manual Rain World
         // tree search; this also fixes projects created from a room opened outside mergedmods.
         AddDir(devTools.SettingsPath);
-        try{AddDir(core?.ImGuiGetPreviewRuntimeSettings()?.SettingsPath??string.Empty);}catch{}
+        // The preview-runtime query re-enters settings resolution (documented mutual cycle);
+        // never re-enter it from here - the resolver's own guard stops the other direction,
+        // this stops a preview-runtime entry that arrives without that guard on the stack.
+        if(ProjectFindLiveSettingsReentrancy==0)
+        {
+            ProjectFindLiveSettingsReentrancy++;
+            try{AddDir(core?.ImGuiGetPreviewRuntimeSettings()?.SettingsPath??string.Empty);}catch{}
+            finally{ProjectFindLiveSettingsReentrancy--;}
+        }
         AddDir(core?.Document?.FilePath??string.Empty);
         if(p.LevelSources.TryGetValue(roomName,out string levelSource))AddDir(levelSource);
         AddDir(ProjectRoomCachePath(p,roomName));
@@ -4248,6 +4347,10 @@ internal static partial class Program
     // reentrant resolution now stops descending and returns empty; the outer call keeps all
     // of its own fallbacks (embedded, campaign, authoring cache, runtime folder, Rain World
     // tree), and the preview path falls back to its physical-tree search as before.
+    // ThreadStatic: rendered-preview workers resolve settings concurrently with the UI thread;
+    // a shared counter races (lost updates) and can leave the guard at 0 mid-cycle, letting the
+    // documented mutual recursion run to a stack overflow (0xC00000FD) on region switch.
+    [System.ThreadStatic]
     private static int ProjectResolveSettingsReentrancy;
 
     // REX occasionally writes 0-byte ROOM_settings.txt placeholders (e.g. when registering a
@@ -4572,6 +4675,125 @@ internal static partial class Program
     {
         ProjectPrepareAutoExportDestination(destination);
         File.Copy(source,destination,true);
+        if(destination.EndsWith(".png",StringComparison.OrdinalIgnoreCase))ProjectFixExportedRoomPngMargins(destination,source);
+    }
+
+    // Drizzle's finalImage starts white and the renderer only paints inside the room rect,
+    // so exported camera PNGs carry pure-white margins outside the runtime room. Rain World
+    // decodes those pixels through the level palette, producing giant white bars in game
+    // (vanilla textures use the constant margin code (1,0,0) there). Rewriting only the
+    // outside-rect pure-white pixels of runtime exports restores the vanilla margin code
+    // without touching official-render PNGs or any painted room content.
+    internal static void ProjectFixExportedRoomPngMargins(string destination,string sourcePng=null)
+    {
+        try
+        {
+            string dir=Path.GetDirectoryName(destination)??string.Empty;
+            string file=Path.GetFileName(destination);
+            int us=file.LastIndexOf('_');
+            if(us<=0||!file.EndsWith(".png",StringComparison.OrdinalIgnoreCase))return;
+            string stem=file.Substring(0,us);
+            string suffix=file.Substring(us+1,file.Length-us-5);
+            if(!int.TryParse(suffix,NumberStyles.Integer,CultureInfo.InvariantCulture,out int camIndex)||camIndex<1)return;
+            // The commit copy loop may copy the PNG before its sibling TXT lands in the
+            // destination folder; fall back to the TXT beside the source PNG (staged runtime).
+            string txtPath=Path.Combine(dir,stem+".txt");
+            if(!File.Exists(txtPath)&&!string.IsNullOrWhiteSpace(sourcePng))
+            {
+                string alt=Path.Combine(Path.GetDirectoryName(sourcePng)??string.Empty,stem+".txt");
+                if(File.Exists(alt))txtPath=alt;
+            }
+            if(!File.Exists(txtPath))return;
+            // Scoped per user: only official vanilla/Downpour/Watcher authoring rooms
+            // (shared LevelEditorProjects tree) get the margin rewrite; mod maps untouched.
+            bool officialRoom=txtPath.IndexOf("LevelEditorProjects",StringComparison.OrdinalIgnoreCase)>=0
+                ||(!string.IsNullOrWhiteSpace(sourcePng)&&sourcePng.IndexOf("LevelEditorProjects",StringComparison.OrdinalIgnoreCase)>=0);
+            if(!officialRoom)return;
+            var head=new List<string>();
+            using(var reader=new StreamReader(txtPath,Encoding.UTF8,true,65536))
+            {
+                string line;
+                while(head.Count<4&&(line=reader.ReadLine())!=null)head.Add(line);
+            }
+            if(head.Count<4||head[0].TrimStart().StartsWith("[",StringComparison.Ordinal))return;
+            string[] dims=head[1].Split('|')[0].Split('*');
+            if(dims.Length<2||!int.TryParse(dims[0],NumberStyles.Integer,CultureInfo.InvariantCulture,out int w)||!int.TryParse(dims[1],NumberStyles.Integer,CultureInfo.InvariantCulture,out int h)||w<=0||h<=0)return;
+            string[] camSegs=head[3].Split('|');
+            if(camIndex>camSegs.Length)return;
+            string[] xy=camSegs[camIndex-1].Split(',');
+            if(xy.Length<2||!float.TryParse(xy[0],NumberStyles.Float,CultureInfo.InvariantCulture,out float cx)||!float.TryParse(xy[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float cy))return;
+            int x0=(int)Math.Round(-cx),y0=(int)Math.Round(-cy),x1=x0+w*20,y1=y0+h*20;
+            System.Drawing.Bitmap bmp;
+            using(var imageStream=new FileStream(destination,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var tmpBmp=new System.Drawing.Bitmap(imageStream))bmp=new System.Drawing.Bitmap(tmpBmp);
+            using(bmp)
+            {
+                if(bmp.Width!=1400||bmp.Height!=800)return;
+                var rect=new System.Drawing.Rectangle(0,0,bmp.Width,bmp.Height);
+                var data=bmp.LockBits(rect,System.Drawing.Imaging.ImageLockMode.ReadWrite,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                try
+                {
+                    int stride=data.Stride;
+                    if(stride<=0)return;
+                    byte[] buf=new byte[stride*bmp.Height];
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0,buf,0,buf.Length);
+                    bool changed=false;
+                    for(int y=0;y<bmp.Height;y++)
+                    {
+                        bool yIn=y>=y0&&y<y1;
+                        int row=y*stride;
+                        for(int x=0;x<bmp.Width;x++)
+                        {
+                            if(yIn&&x>=x0&&x<x1)continue;
+                            int o=row+x*4;
+                            if(buf[o]==255&&buf[o+1]==255&&buf[o+2]==255&&buf[o+3]==255){buf[o]=0;buf[o+1]=0;buf[o+2]=1;buf[o+3]=255;changed=true;}
+                        }
+                    }
+                    if(changed)
+                    {
+                        // A fresh Drizzle render still has its white camera margin here. At the
+                        // outer edge of the painted region the projection leaves a 1-3px band of
+                        // a wall/light colour (e.g. index 61) between the white margin and the air
+                        // (index 1) inside. Once the white is rewritten above that band reads as a
+                        // thin vertical line along the room edge, which vanilla textures do not
+                        // have. Strip only the outermost thin run on the left/right camera margin
+                        // so thick painted art is kept; gated on a fresh white-margin render so an
+                        // already-fixed copy is never eroded a second time.
+                        for(int y=0;y<bmp.Height;y++)
+                        {
+                            if(x0>0)ProjectEraseThinBoundaryRun(buf,stride,y,0,x0,1);
+                            if(x1<bmp.Width)ProjectEraseThinBoundaryRun(buf,stride,y,bmp.Width-1,x1-1,-1);
+                        }
+                        System.Runtime.InteropServices.Marshal.Copy(buf,0,data.Scan0,buf.Length);
+                        bmp.UnlockBits(data);
+                        bmp.Save(destination,System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    else bmp.UnlockBits(data);
+                }
+                catch{try{bmp.UnlockBits(data);}catch{}}
+            }
+        }
+        catch{}
+    }
+
+    // Erase the first non-air run met when walking a row from the camera-margin edge inward,
+    // but only when that run is a thin sliver (the Drizzle edge band). Thick runs are real art
+    // and are left untouched.
+    private static void ProjectEraseThinBoundaryRun(byte[] buf,int stride,int y,int startX,int endX,int step)
+    {
+        int x=startX;
+        while(x!=endX&&ProjectIsMarginAir(buf,y*stride+x*4))x+=step;
+        if(x==endX)return;
+        int first=x,count=0;
+        while(x!=endX&&!ProjectIsMarginAir(buf,y*stride+x*4)){x+=step;count++;}
+        if(count<=0||count>6)return;
+        x=first;
+        for(int i=0;i<count;i++){int o=y*stride+x*4;buf[o]=0;buf[o+1]=0;buf[o+2]=1;buf[o+3]=255;x+=step;}
+    }
+
+    private static bool ProjectIsMarginAir(byte[] buf,int o)
+    {
+        return buf[o]==0&&buf[o+1]==0&&buf[o+2]==1;
     }
 
     private static string ProjectStageWorldRenderImport(string sourceTxt,string outputDir,string roomName,out string stagedAuthoringPath,out int stagedRuntimeFiles)
@@ -5581,7 +5803,7 @@ internal static partial class Program
         else if(projectWizardStep==4)
         {
             if(string.IsNullOrWhiteSpace(projectWizardModsRoot))projectWizardModsRoot=ProjectDefaultModsRoot();
-            ImGui.TextWrapped("Choose the folder where the single .RE project file will be saved.");ImGui.Spacing();RexImGui.InputText("Mods / destination folder",ref projectWizardModsRoot,1024);ImGui.SameLine();if(RexImGui.Button("Browse...")){string initial=Directory.Exists(projectWizardModsRoot)?projectWizardModsRoot:string.Empty;RexFolderPicker("Choose .RE project destination",initial,path=>projectWizardModsRoot=path);}
+            ImGui.Spacing();RexImGui.InputText("Mods / destination folder",ref projectWizardModsRoot,1024);ImGui.SameLine();if(RexImGui.Button("Browse...")){string initial=Directory.Exists(projectWizardModsRoot)?projectWizardModsRoot:string.Empty;RexFolderPicker("Choose mod destination folder",initial,path=>projectWizardModsRoot=path);}
             if(!string.IsNullOrWhiteSpace(projectWizardStatus)){ImGui.Spacing();ImGui.TextWrapped(projectWizardStatus);}
         }
         ImGui.EndChild();RexImGui.Separator();

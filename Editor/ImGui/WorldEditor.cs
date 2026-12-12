@@ -2071,7 +2071,19 @@ internal static partial class Program
         return string.Empty;
     }
 
+    [System.ThreadStatic]
+    private static int WorldRefreshSettingsReentrancy;
+
     private static void WorldRefreshRoomVisualSettingsCache(WorldRoom room,bool force=false)
+    {
+        // Settings resolution can re-enter through the preview-runtime query; never recurse.
+        if(WorldRefreshSettingsReentrancy>3)return;
+        WorldRefreshSettingsReentrancy++;
+        try{WorldRefreshRoomVisualSettingsCacheCore(room,force);}
+        finally{WorldRefreshSettingsReentrancy--;}
+    }
+
+    private static void WorldRefreshRoomVisualSettingsCacheCore(WorldRoom room,bool force=false)
     {
         if(room==null)return;
         string timeline=WorldVisualTimeline();

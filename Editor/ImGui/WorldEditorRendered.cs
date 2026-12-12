@@ -760,6 +760,61 @@ internal static partial class Program
         }
     }
 
+    // Drizzle finalImage starts white and the renderer paints only inside the room rect, so
+    // encoded camera PNGs carry pure-white margins outside the runtime room. RainEd's own
+    // renderer clears its canvas instead of baking those margins; in this preview the encoded
+    // snapshot is the visual authority, so rewrite outside-rect pure-white pixels to the
+    // vanilla margin code (1,0,0) in memory. Official render files are untouched.
+    private static void WorldFixRenderedPreviewMargins(WorldRoom room, Bitmap bmp, int cameraIndex)
+    {
+        try
+        {
+            string txtPath=room?.RoomTxtPath??string.Empty;
+            if(bmp==null||cameraIndex<0||string.IsNullOrWhiteSpace(txtPath)||!File.Exists(txtPath))return;
+            // Scoped per user: official vanilla/Downpour/Watcher rooms only; mod maps untouched.
+            if(txtPath.IndexOf("LevelEditorProjects",StringComparison.OrdinalIgnoreCase)<0)return;
+            if(bmp.Width!=1400||bmp.Height!=800)return;
+            var head=new List<string>();
+            using(var reader=new StreamReader(txtPath,Encoding.UTF8,true,65536))
+            {
+                string line;
+                while(head.Count<4&&(line=reader.ReadLine())!=null)head.Add(line);
+            }
+            if(head.Count<4||head[0].TrimStart().StartsWith("[",StringComparison.Ordinal))return;
+            string[] dims=head[1].Split('|')[0].Split('*');
+            if(dims.Length<2||!int.TryParse(dims[0],NumberStyles.Integer,CultureInfo.InvariantCulture,out int w)||!int.TryParse(dims[1],NumberStyles.Integer,CultureInfo.InvariantCulture,out int h)||w<=0||h<=0)return;
+            string[] camSegs=head[3].Split('|');
+            if(cameraIndex>=camSegs.Length)return;
+            string[] xy=camSegs[cameraIndex].Split(',');
+            if(xy.Length<2||!float.TryParse(xy[0],NumberStyles.Float,CultureInfo.InvariantCulture,out float cx)||!float.TryParse(xy[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float cy))return;
+            int x0=(int)Math.Round(-cx),y0=(int)Math.Round(-cy),x1=x0+w*20,y1=y0+h*20;
+            var rect=new System.Drawing.Rectangle(0,0,bmp.Width,bmp.Height);
+            var data=bmp.LockBits(rect,System.Drawing.Imaging.ImageLockMode.ReadWrite,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride=data.Stride;
+                if(stride<=0)return;
+                byte[] buf=new byte[stride*bmp.Height];
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0,buf,0,buf.Length);
+                bool changed=false;
+                for(int y=0;y<bmp.Height;y++)
+                {
+                    bool yIn=y>=y0&&y<y1;
+                    int row=y*stride;
+                    for(int x=0;x<bmp.Width;x++)
+                    {
+                        if(yIn&&x>=x0&&x<x1)continue;
+                        int o=row+x*4;
+                        if(buf[o]==255&&buf[o+1]==255&&buf[o+2]==255&&buf[o+3]==255){buf[o]=0;buf[o+1]=0;buf[o+2]=1;buf[o+3]=255;changed=true;}
+                    }
+                }
+                if(changed)System.Runtime.InteropServices.Marshal.Copy(buf,0,data.Scan0,buf.Length);
+            }
+            finally{try{bmp.UnlockBits(data);}catch{}}
+        }
+        catch{}
+    }
+
     private static void WorldOpenRenderedPreviewInLevelEditor(WorldRoom room)
     {
         if(room==null||core==null)return;
@@ -808,6 +863,7 @@ internal static partial class Program
                         renderedPreviewLevelEncoded[src.CameraIndex]=ph;
                         continue;
                     }
+                    WorldFixRenderedPreviewMargins(room,guardedOpen,src.CameraIndex);
                     renderedPreviewLevelEncoded[src.CameraIndex]=guardedOpen;
                 }
                 Log($"WORLD rendered Level Editor source decode complete room={room.Name} cameras={renderedPreviewLevelEncoded.Count}");
