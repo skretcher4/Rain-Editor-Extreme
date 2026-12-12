@@ -7,8 +7,16 @@ LingoImage.cs; the bridge opens a FileStream and immediately delegates to the
 unchanged source SaveAsPng(Stream).  finished.exitFrame then exports the
 already-rendered member("layer0")..member("layer29") images.
 
+One non-capture guard is injected in renderEffects.initEffect: colrInd and
+gdIndLayer (the Effect Color gradient) default to the valid "None" selection and
+an invalid "Effect Color" option clamps to that same entry. Effects placed
+without a valid Effect Color option used to leave both void, crashing
+RenderEffects (RuntimeBinderException: cannot convert null to LingoColor) in
+preview and official render alike. Valid effect options resolve exactly as
+upstream.
+
 No renderer algorithm, pixel operation, prop/tile/material/effect/light logic,
-or layer construction is modified.
+or layer construction is modified for valid inputs.
 """
 from pathlib import Path
 import argparse,re,difflib
@@ -25,6 +33,38 @@ FINALIZE_STEM='finalize'
 PROJ_BEGIN='-- VOXELWORLD_PROJECTED_CAPTURE_1_0_BEGIN'
 PROJ_END='-- VOXELWORLD_PROJECTED_CAPTURE_1_0_END'
 RUNTIME_TARGET='Drizzle.Lingo.Runtime/LingoImage.cs'
+RENDERFX_STEM='renderEffects'
+GD_BEGIN='-- VOXELWORLD_GDIND_DEFAULT_1_0_BEGIN'
+GD_END='-- VOXELWORLD_GDIND_DEFAULT_1_0_END'
+GD_LOOP_OLD=[
+  '  effectIn3D = FALSE',
+  '  gRotOp = FALSE',
+  '  skyRootsFix = 0',
+  '  repeat with op in efopts'
+]
+GD_LOOP_NEW=[
+  '  effectIn3D = FALSE',
+  '  gRotOp = FALSE',
+  '  skyRootsFix = 0',
+  '  '+GD_BEGIN,
+  '  -- Effects without a valid "Effect Color" option never assign colrInd/gdIndLayer',
+  '  -- in the options loop below, leaving them void; effect scripts then crash at',
+  '  -- RenderEffects (null -> LingoColor). Default to the valid "None" selection.',
+  '  colrInd = color(0, 255, 0)',
+  '  gdIndLayer = "C"',
+  '  '+GD_END,
+  '  repeat with op in efopts'
+]
+GD_CASE_OLD=[
+  '        colrInd = [color(255, 0, 255), color(0, 255, 255), color(0, 255, 0)][["EffectColor1", "EffectColor2", "None"].getPos(op[3])]',
+  '        gdIndLayer = ["A", "B", "C"][["EffectColor1", "EffectColor2", "None"].getPos(op[3])]'
+]
+GD_CASE_NEW=[
+  '        vwGdIndPos = ["EffectColor1", "EffectColor2", "None"].getPos(op[3])',
+  '        if vwGdIndPos < 1 then vwGdIndPos = 3',
+  '        colrInd = [color(255, 0, 255), color(0, 255, 255), color(0, 255, 0)][vwGdIndPos]',
+  '        gdIndLayer = ["A", "B", "C"][vwGdIndPos]'
+]
 
 def source_text_sha256(s):
     # git helper strips trailing newlines; worktree read_text preserves them.
@@ -136,6 +176,26 @@ def inject_runtime_bridge(orig):
     )
     return orig[:anchor.start()]+block+orig[anchor.start():]
 
+def inject_gdind_default(orig):
+    """Default colrInd/gdIndLayer in renderEffects.initEffect.
+
+    Effects without a valid "Effect Color" option never assign them in the
+    options loop (or assign void via getPos = 0), and effect scripts that
+    convert them to LingoColor crash at RenderEffects. Initialize to the valid
+    "None" selection before the loop and clamp an invalid option to it.
+    Valid options resolve exactly as upstream.
+    """
+    if GD_BEGIN in orig or GD_END in orig:
+        die('renderEffects ja possui guard gdIndLayer; use checkout fresh')
+    loop_block='\n'.join(GD_LOOP_OLD)
+    if orig.count(loop_block)!=1:
+        die('renderEffects pinned nao possui o anchor do loop de options esperado; recuso inventar anchor')
+    out=orig.replace(loop_block,'\n'.join(GD_LOOP_NEW),1)
+    case_block='\n'.join(GD_CASE_OLD)
+    if out.count(case_block)!=1:
+        die('renderEffects pinned nao possui o bloco Effect Color esperado; recuso inventar anchor')
+    return out.replace(case_block,'\n'.join(GD_CASE_NEW),1)
+
 def inject_finalize_projected(orig):
     """Capture each official Drizzle depth after its own depthPnt projection,
     before finalImage occlusion flattens the 30 planes. Capture-I/O only.
@@ -193,23 +253,26 @@ def inject_finalize_projected(orig):
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--root',default=str(Path(__file__).resolve().parents[1])); a=ap.parse_args()
     root=Path(a.root).resolve(); drizzle=root/'source'/'authoring-core'/'src'/'Drizzle'; lingo=find_lingo(drizzle)
-    ltarget=find_lingo_file(lingo,TARGET_STEM); ftarget=find_lingo_file(lingo,FINALIZE_STEM); ctarget=drizzle/RUNTIME_TARGET
+    ltarget=find_lingo_file(lingo,TARGET_STEM); ftarget=find_lingo_file(lingo,FINALIZE_STEM); ctarget=drizzle/RUNTIME_TARGET; rtarget=find_lingo_file(lingo,RENDERFX_STEM)
     if not ctarget.is_file(): die('Runtime target ausente: '+RUNTIME_TARGET)
-    lorig=ltarget.read_text(encoding='utf-8',errors='replace'); forig=ftarget.read_text(encoding='utf-8',errors='replace'); corig=ctarget.read_text(encoding='utf-8',errors='replace')
+    lorig=ltarget.read_text(encoding='utf-8',errors='replace'); forig=ftarget.read_text(encoding='utf-8',errors='replace'); corig=ctarget.read_text(encoding='utf-8',errors='replace'); rorig=rtarget.read_text(encoding='utf-8',errors='replace')
     save_api=prove_saveaspng_api(corig); layer_hits=prove_layer_contract(root,drizzle)
-    lpatched=inject_handler(lorig,CAPTURE_BODY); fpatched=inject_finalize_projected(forig); cpatched=inject_runtime_bridge(corig)
-    ltarget.write_text(lpatched,encoding='utf-8'); ftarget.write_text(fpatched,encoding='utf-8'); ctarget.write_text(cpatched,encoding='utf-8')
-    lrel=ltarget.relative_to(drizzle).as_posix(); frel=ftarget.relative_to(drizzle).as_posix(); crel=ctarget.relative_to(drizzle).as_posix()
+    lpatched=inject_handler(lorig,CAPTURE_BODY); fpatched=inject_finalize_projected(forig); cpatched=inject_runtime_bridge(corig); rpatched=inject_gdind_default(rorig)
+    ltarget.write_text(lpatched,encoding='utf-8'); ftarget.write_text(fpatched,encoding='utf-8'); ctarget.write_text(cpatched,encoding='utf-8'); rtarget.write_text(rpatched,encoding='utf-8')
+    lrel=ltarget.relative_to(drizzle).as_posix(); frel=ftarget.relative_to(drizzle).as_posix(); crel=ctarget.relative_to(drizzle).as_posix(); rrel=rtarget.relative_to(drizzle).as_posix()
     diff=''.join(difflib.unified_diff(lorig.splitlines(True),lpatched.splitlines(True),fromfile=lrel+'.source',tofile=lrel+'.instrumented'))
     diff+=''.join(difflib.unified_diff(forig.splitlines(True),fpatched.splitlines(True),fromfile=frel+'.source',tofile=frel+'.instrumented'))
     diff+=''.join(difflib.unified_diff(corig.splitlines(True),cpatched.splitlines(True),fromfile=crel+'.source',tofile=crel+'.instrumented'))
+    diff+=''.join(difflib.unified_diff(rorig.splitlines(True),rpatched.splitlines(True),fromfile=rrel+'.source',tofile=rrel+'.instrumented'))
     pdir=root/'proof'; pdir.mkdir(exist_ok=True); (pdir/'instrumentation.diff').write_text(diff,encoding='utf-8')
     proof={
-      'schema':'Rain_Editor_Xtreme.InstrumentationProof/14','created_utc':utc_stamp(),
+      'schema':'Rain_Editor_Xtreme.InstrumentationProof/15','created_utc':utc_stamp(),
       'hook_stage':lrel+'.'+HOOK_HANDLER+'.first_statement','semantic_stage':SEMANTIC_STAGE,
       'capture_primitive_source':'exact pinned Drizzle LingoImage.SaveAsPng(Stream), exposed to Lingo by a capture-I/O-only path bridge that delegates directly to unchanged SaveAsPng',
       'target_file':lrel,'target_handler':HOOK_HANDLER,'runtime_bridge_file':crel,
-      'target_files':[lrel,frel,crel],
+      'target_files':[lrel,frel,crel,rrel],
+      'gdind_default_file':rrel,'gdind_default_source_sha256':source_text_sha256(rorig),'gdind_default_instrumented_sha256':sha256_text(rpatched),
+      'gdind_default_body_sha256':sha256_text('\n'.join(GD_LOOP_NEW+GD_CASE_NEW)),'gdind_default_body':GD_LOOP_NEW+GD_CASE_NEW,
       'projected_capture_file':frel,'projected_capture_source_sha256':source_text_sha256(forig),'projected_capture_instrumented_sha256':sha256_text(fpatched),
       'target_source_sha256':source_text_sha256(lorig),'target_instrumented_sha256':sha256_text(lpatched),
       'runtime_source_sha256':source_text_sha256(corig),'runtime_instrumented_sha256':sha256_text(cpatched),
@@ -219,7 +282,7 @@ def main():
       'renderer_algorithms_modified':False,'only_capture_io_injected':True,'captures_rendercolors_inputs':True,'captures_raw_layers_before_finalize_mutation':True,'captures_each_official_render_camera':True,'captures_official_fog_depth_authority':True,'captures_pre_occlusion_projected_depth_contributions':True,'captures_projected_aux_per_depth':True,
       'bridge_delegates_directly_to_source_saveaspng':True,
       'capture_position_assertion':'first non-blank block immediately after source finished.exitFrame declaration',
-      'capture_after_render_pipeline':True,'markers':[L_BEGIN,L_END,CS_BEGIN,CS_END]
+      'capture_after_render_pipeline':True,'markers':[L_BEGIN,L_END,CS_BEGIN,CS_END,GD_BEGIN,GD_END]
     }
     write_json(pdir/'instrumentation_proof.json',proof)
     print('Instrumentado:',lrel)

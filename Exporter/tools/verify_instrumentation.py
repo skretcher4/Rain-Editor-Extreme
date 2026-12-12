@@ -17,7 +17,7 @@ def status_path(line):
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--root',default=str(Path(__file__).resolve().parents[1])); a=ap.parse_args()
     root=Path(a.root).resolve(); drizzle=root/'source'/'authoring-core'/'src'/'Drizzle'; p=read_json(root/'proof'/'instrumentation_proof.json')
-    if p.get('schema')!='Rain_Editor_Xtreme.InstrumentationProof/14': die('instrumentation schema antiga/invalida')
+    if p.get('schema')!='Rain_Editor_Xtreme.InstrumentationProof/15': die('instrumentation schema antiga/invalida')
     if p.get('semantic_stage')!=SEM: die('instrumentation semantic mismatch')
     ltarget=drizzle/p['target_file']; ftarget=drizzle/p['projected_capture_file']; ctarget=drizzle/p['runtime_bridge_file']
     lt=ltarget.read_text(encoding='utf-8',errors='replace'); ft=ftarget.read_text(encoding='utf-8',errors='replace'); ct=ctarget.read_text(encoding='utf-8',errors='replace')
@@ -27,11 +27,19 @@ def main():
     if lt.count(L_BEGIN)!=1 or lt.count(L_END)!=1 or sha256_text(lt)!=p['target_instrumented_sha256']: die('finished hook/hash invalido')
     if ft.count('-- VOXELWORLD_PROJECTED_CAPTURE_1_0_BEGIN')!=1 or ft.count('-- VOXELWORLD_PROJECTED_CAPTURE_1_0_END')!=1 or sha256_text(ft)!=p['projected_capture_instrumented_sha256']: die('finalize projected hook/hash invalido')
     if ct.count(CS_BEGIN)!=1 or ct.count(CS_END)!=1 or sha256_text(ct)!=p['runtime_instrumented_sha256']: die('runtime bridge/hash invalido')
+    gd_begin='-- VOXELWORLD_GDIND_DEFAULT_1_0_BEGIN'; gd_end='-- VOXELWORLD_GDIND_DEFAULT_1_0_END'
+    rtarget=drizzle/p['gdind_default_file']; rt=rtarget.read_text(encoding='utf-8',errors='replace')
+    if rt.count(gd_begin)!=1 or rt.count(gd_end)!=1 or sha256_text(rt)!=p['gdind_default_instrumented_sha256']: die('renderEffects gdind default/hash invalido')
+    gd_body='\n'.join(p.get('gdind_default_body') or [])
+    if sha256_text(gd_body)!=p.get('gdind_default_body_sha256'): die('hash do gdind default body invalido')
+    for token in ('colrInd = color(0, 255, 0)','gdIndLayer = "C"','vwGdIndPos'):
+        if token not in gd_body: die('gdind default body incompleto: '+token)
     # Ground both patched files back to exact HEAD originals.
-    lorig=git(drizzle,'show','HEAD:'+p['target_file']); forig=git(drizzle,'show','HEAD:'+p['projected_capture_file']); corig=git(drizzle,'show','HEAD:'+p['runtime_bridge_file'])
+    lorig=git(drizzle,'show','HEAD:'+p['target_file']); forig=git(drizzle,'show','HEAD:'+p['projected_capture_file']); corig=git(drizzle,'show','HEAD:'+p['runtime_bridge_file']); rorig=git(drizzle,'show','HEAD:'+p['gdind_default_file'])
     if p['target_source_sha256'] != source_text_sha256(lorig): die('source finished HEAD/hash mudou')
     if p['projected_capture_source_sha256'] != source_text_sha256(forig): die('source finalize HEAD/hash mudou')
     if p['runtime_source_sha256'] != source_text_sha256(corig): die('source LingoImage HEAD/hash mudou')
+    if p['gdind_default_source_sha256'] != source_text_sha256(rorig): die('source renderEffects HEAD/hash mudou')
     if not re.search(r'public\s+void\s+SaveAsPng\s*\(\s*Stream\s+stream\s*\)',corig): die('source SaveAsPng(Stream) nao existe')
     # Hook must be first real block in finished.exitFrame.
     lines=lt.splitlines(); hs=[i for i,x in enumerate(lines) if re.match(r'^\s*on\s+'+re.escape(p['target_handler'])+r'\b',x,re.I)]
@@ -71,7 +79,7 @@ def main():
     bad=[x for x in changes if status_path(x) not in allowed]
     if bad or set(manual)!=allowed: die('Mudancas manuais fora/excluindo os dois hooks permitidos: bad='+repr(bad[:20])+' manual='+repr(manual))
     diff=(root/'proof'/'instrumentation.diff').read_text(encoding='utf-8',errors='replace')
-    for marker in (L_BEGIN,L_END,'-- VOXELWORLD_PROJECTED_CAPTURE_1_0_BEGIN','-- VOXELWORLD_PROJECTED_CAPTURE_1_0_END','-- VOXELWORLD_RAW_PREFINALIZE_CAPTURE_1_0_BEGIN','-- VOXELWORLD_RAW_PREFINALIZE_CAPTURE_1_0_END',CS_BEGIN,CS_END):
+    for marker in (L_BEGIN,L_END,'-- VOXELWORLD_PROJECTED_CAPTURE_1_0_BEGIN','-- VOXELWORLD_PROJECTED_CAPTURE_1_0_END','-- VOXELWORLD_RAW_PREFINALIZE_CAPTURE_1_0_BEGIN','-- VOXELWORLD_RAW_PREFINALIZE_CAPTURE_1_0_END',CS_BEGIN,CS_END,gd_begin,gd_end):
         if marker not in diff: die('instrumentation.diff incompleto: '+marker)
     if p.get('renderer_algorithms_modified') is not False or p.get('only_capture_io_injected') is not True or p.get('bridge_delegates_directly_to_source_saveaspng') is not True: die('policy de instrumentacao invalida')
     print('Instrumentation PASS:',p['hook_stage'],'+ LingoImage SaveAsPng path bridge; true pre-finalize 30-layer raw + pre-occlusion projected planes + final renderColors/fog capture-I/O only; renderer algorithms untouched')

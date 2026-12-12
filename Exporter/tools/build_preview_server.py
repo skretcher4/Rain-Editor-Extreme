@@ -232,6 +232,36 @@ def patch_preview_renderer_control(drizzle_dest: Path):
     path.write_text(txt, encoding='utf-8')
 
 
+def patch_preview_render_effects_gdind_default(drizzle_dest: Path):
+    """Preview-only: default gdIndLayer before the effect options loop.
+
+    Effects placed without a valid "Effect Color" option never assign gdIndLayer
+    in initEffect, and effect scripts (standardErosion and others) dereference it
+    at RenderEffects -> InvalidOperationException -> preview paused (see user log:
+    'Stock Drizzle failed at RenderEffects (camera 0). Effects: 5|nm=Slime|...').
+    Initialize it to the valid "None" gradient ("C"); a valid Effect Color option
+    still overwrites it in the loop, resolving exactly as upstream.
+    """
+    path = drizzle_dest / 'Drizzle.Ported' / 'Translated' / 'Behavior.renderEffects.cs'
+    txt = path.read_text(encoding='utf-8-sig')
+    if '_movieScript.gdIndLayer = @"C";' in txt:
+        return  # already guarded by the instrumented source
+    anchor = (
+        '        // renderEffects.ls (line 470)\n'
+        '        _movieScript.effectSeed = new LingoNumber(0);\n'
+    )
+    if txt.count(anchor) != 1:
+        raise RuntimeError('renderEffects initEffect anchor missing/ambiguous')
+    replacement = anchor + (
+        '        // RVE Preview: no valid Effect Color option -> colrInd/gdIndLayer stay void\n'
+        '        // and RenderEffects crashes. Default to "None"; valid options overwrite it.\n'
+        '        _movieScript.colrInd = _global.color(new LingoNumber(0),new LingoNumber(255),new LingoNumber(0));\n'
+        '        _movieScript.gdIndLayer = @"C";\n'
+    )
+    txt = txt.replace(anchor, replacement, 1)
+    path.write_text(txt, encoding='utf-8')
+
+
 def patch_preview_stage_internal(drizzle_dest: Path):
     """Preview-only post-renderLightStart reuse + clipped RenderColors."""
     core = drizzle_dest / 'Drizzle.Logic' / 'Rendering' / 'LevelRenderer.RenderCore.cs'
@@ -1072,6 +1102,7 @@ def main():
         patch_preview_dirty_write_clip(drizzle)
         patch_preview_silhouette_cache(drizzle)
         patch_preview_renderer_control(drizzle)
+        patch_preview_render_effects_gdind_default(drizzle)
     except Exception as e:
         msg = 'ERROR preparing Preview renderer patch: ' + str(e)
         print(msg, file=sys.stderr, flush=True)
